@@ -445,3 +445,10 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
 - Sprawdzone na Linuksie: 70 grup testów, 0 błędów (nowe: każdą pokazaną wartość da się wpisać z powrotem; lista
   presetów); pluginval; render 328 presetów; klikanie prawdziwą myszką (`VOLT_Render --live SEKUNDY`).
 - 🟡 Do sprawdzenia przez użytkownika: okno w FL Studio. `main` i wydanie 1.0.0 bez zmian.
+
+## Wersja 1.1 (w przygotowaniu)
+- Wydanie wstrzymane, aż dojdą nowe funkcje. Wybrane przez użytkownika: rysowany LFO, łączenie modulacji przeciąganiem, ulubione presety,
+  płaskie wykresy 2D zamiast obecnego widoku 3D.
+- Zaproponowane, 🟡 czeka na decyzję: „Vary”, czyli osiem wersji z jednego presetu (z Undo).
+- Niewybrane na razie: akordy, pasujące nuty, nowe presety.
+- Makiety: `docs/mockups/v1.1` (rysowane na zrzutach prawdziwego okna przez `mock.py`), 🟡 czekają na akceptację. W kodzie nic nie zmieniono.
