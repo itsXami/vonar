@@ -14,6 +14,9 @@ public:
     static juce::File defaultFile();
     bool contains (const juce::String& name) const { return names.contains (name); }
     bool toggle (const juce::String& name);                    // whether it is a favourite now
+    // The size of the window, in a file of its own beside the list: the same for all projects.
+    static double loadWindowScale();
+    static void saveWindowScale (double);
 
 private:
     void load();

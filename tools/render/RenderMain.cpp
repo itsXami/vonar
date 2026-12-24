@@ -545,7 +545,6 @@ void renderNoteSamples (VoltAudioProcessor& proc, const volt::PresetInfo& info, 
 int snapshot (const juce::File& out, float scale, int tab)
 {
     VoltAudioProcessor proc;
-    proc.setUiScale (scale);
     proc.prepareToPlay (48000.0, 512);
     // Optional state for documentation shots: VOLT_SNAP_PRESET=name, VOLT_SNAP_SET="param_id=value;...",
     // VOLT_SNAP_ORDER="reverb,delay,..." (effect order), VOLT_SNAP_SHOW=effect id (chooses it on the effects page),
@@ -572,6 +571,7 @@ int snapshot (const juce::File& out, float scale, int tab)
         }
     }
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    ed->setSize (juce::roundToInt (volt::ui::MainPanel::kWidth * scale), juce::roundToInt (volt::ui::MainPanel::kHeight * scale));
     if (auto* ve = dynamic_cast<VoltAudioProcessorEditor*> (ed.get()))
     {
         ve->getPanel().setTab (tab);

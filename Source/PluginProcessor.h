@@ -45,8 +45,6 @@ public:
     // Output peak per channel since the last call (level meter in the editor).
     float takeOutputPeak (int channel) noexcept { return outputPeak[channel & 1].exchange (0.0f); }
 
-    float getUiScale() const { return (float) (double) apvts.state.getProperty ("uiScale", 1.0); }
-    void setUiScale (float s) { apvts.state.setProperty ("uiScale", (double) s, nullptr); }
 
     // Debug / test access
     volt::SynthEngine& getEngine() noexcept { return engine; }

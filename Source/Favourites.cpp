@@ -14,6 +14,20 @@ void Favourites::load()
     names.removeDuplicates (false);
 }
 
+static juce::File sizeFile() { return Favourites::defaultFile().getSiblingFile ("Window size.txt"); }
+
+double Favourites::loadWindowScale()
+{
+    const double percent = sizeFile().loadFileAsString().getDoubleValue();
+    return percent > 0.0 ? percent * 0.01 : 1.0;
+}
+
+void Favourites::saveWindowScale (double s)
+{
+    sizeFile().getParentDirectory().createDirectory();
+    sizeFile().replaceWithText (juce::String (juce::roundToInt (s * 100.0)));
+}
+
 bool Favourites::toggle (const juce::String& name)
 {
     load();   // another program may have changed the file

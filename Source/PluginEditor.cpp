@@ -10,7 +10,7 @@ VoltAudioProcessorEditor::VoltAudioProcessorEditor (VoltAudioProcessor& p) : Aud
     setResizable (true, true);
     panel.onScale = [this] (double s) { applyScale (s); };
     panel.largestScale = [this] { return largestScale(); };
-    applyScale (std::min (juce::jlimit (0.75, 2.0, (double) proc.getUiScale()), largestScale()));
+    applyScale (std::min (juce::jlimit (0.75, 2.0, volt::Favourites::loadWindowScale()), largestScale()));
     openedScale = panel.shownScale;
     startTimerHz (30);
 }
@@ -26,7 +26,7 @@ VoltAudioProcessorEditor::~VoltAudioProcessorEditor()
 {
     stopTimer();
     // Only a size that was chosen by hand is remembered, not one that was reduced to fit this screen.
-    if (std::abs (panel.shownScale - openedScale) > 0.005) proc.setUiScale ((float) panel.shownScale);
+    if (std::abs (panel.shownScale - openedScale) > 0.005) volt::Favourites::saveWindowScale (panel.shownScale);
     tooltips.setLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
 }
@@ -41,9 +41,13 @@ double VoltAudioProcessorEditor::largestScale() const
     // In real pixels, because a host may scale the window itself. Before the window opens, the scale of the display is the best guess.
     const double pixels = peer != nullptr ? juce::Component::getApproximateScaleFactorForComponent (this) * peer->getPlatformScaleFactor() : display->scale;
     const auto area = display->userBounds.toDouble() * display->scale;
-    // Room for the frame that the host draws around the window.
-    const double frame = 70.0 * display->scale, side = 24.0 * display->scale;
-    return juce::jlimit (0.75, 2.0, std::min ((area.getWidth() - side) / (Panel::kWidth * pixels), (area.getHeight() - frame) / (Panel::kHeight * pixels)));
+    // Room for the bars of the host above the window and for the frame it draws around it.
+    double high = area.getHeight() - 150.0 * display->scale;
+    const double wide = area.getWidth() - 24.0 * display->scale;
+    // An open window is measured from where it stands, so that its lower edge is on the screen without moving it.
+    if (peer != nullptr)
+        if (const double below = (display->userBounds.getBottom() - getScreenY()) * display->scale - 12.0 * display->scale; below > 0.0 && below < area.getHeight()) high = below;
+    return juce::jlimit (0.75, 2.0, std::min (wide / (Panel::kWidth * pixels), high / (Panel::kHeight * pixels)));
 }
 
 void VoltAudioProcessorEditor::resized()
