@@ -6,9 +6,9 @@ arps, drums (kicks, snares, claps, hi-hats and shakers for house and hip-hop) an
 in five moods (Soft, Medium, Sad, Dark, Aggressive).
 Main target: **Windows x64 and FL Studio**. Free and open source (AGPLv3), no registration.
 
-![The Vonar interface – SYNTH tab](docs/ui-snapshot.png)
+![The Vonar interface – Synth page](docs/ui-snapshot.png)
 
-See also the [MODULATION](docs/ui-modulation.png) and [EFFECTS](docs/ui-effects.png) tabs.
+See also the [Mod](docs/ui-modulation.png) and [Effects](docs/ui-effects.png) pages.
 
 ## Download
 
@@ -42,10 +42,10 @@ Get the latest version from the [**Releases**](https://github.com/itsXami/vonar/
   4× oversampling, Keep Low), Chorus, Phaser, Flanger, Filter (LP / HP / BP / Notch), EQ (3 bands), Pump
   (tempo-synced ducking), Delay (stereo / ping-pong, sync), Reverb (with Low Cut / High Cut tone), Compressor
   (Squash – 3-band on a single knob – plus threshold, ratio, attack, release, gain). Output Gain and a limiter at the end.
-- **Interface:** a 1200×740 window (scalable 75–200%) with SYNTH / MODULATION / EFFECTS tabs. The SYNTH tab shows
-  the oscillators with wavetable previews, the filter with its curve, the envelopes with a graph, both LFOs, voice
-  and arpeggiator at once. Macros, the output with a level meter, and an oscilloscope are always visible at the
-  bottom. Every section has its own colour.
+- **Interface:** a 1240×800 window (scalable 75–200 %) that looks like a piece of hardware, with three pages: Synth, Mod
+  and Effects. The Synth page shows the oscillators with wavetable previews, the filter with its curve, the envelopes
+  with a graph, both LFOs, voice and arpeggiator at once. Macros, the output with a level meter, and an oscilloscope
+  are always visible at the bottom. The colour of a knob tells what it belongs to.
 - **Low CPU use:** effects go to sleep when nothing is playing.
 
 ## Installing in FL Studio (Windows x64)
@@ -77,44 +77,43 @@ Notes:
 **Knobs**
 - drag up/down (or right/left) to change the value, hold **Shift** for fine adjustment,
 - **double-click** restores the default value, the mouse wheel works too,
-- the parameter name is above the knob and the **current value is always below it**; hover for a tooltip.
+- the name and the **current value are always below the knob**; double-click the value to type one, right-click for more.
 
-**Section colours** show what a control belongs to: teal – oscillators, unison, sub, noise and string; orange –
-filter; green – envelopes; violet – LFOs, modulation matrix, arpeggiator, voice mode; blue – effects; amber – macros.
-An **amber dot under a knob** means a macro controls it.
+**Colours** show what a knob belongs to: teal – oscillators; orange – filter; green – envelopes; violet – LFOs; yellow –
+macros. A **yellow dot beside a name** means a macro moves that knob.
 
-**Window layout:** the Vonar logo at the top (click it for program and licence information), the tabs and the preset
-bar; MACROS, OUTPUT and the oscilloscope are always visible at the bottom.
-1. **Preset bar:** click the name to open the preset menu grouped by category; the `<` `>` arrows go to the
-   previous/next preset (within the active filter); then the category, mood (Soft, Medium, Sad, Dark, Aggressive) and
-   tag filters, and search (name, tags, description, mood). **SAVE** stores a user preset; the **75–200%** list resizes
-   the window (you can also drag the corner).
-2. **SYNTH tab:** OSC A / OSC B (wavetable, Wavetable/String type, the table shown as a surface, a large Position knob,
-   Warp and warp mode, Octave, Semi, Fine, Level, Pan, Unison), FILTER (type, curve, a large Cutoff knob, Resonance,
-   Drive, Keytrack, Env amount, Vowel), ENVELOPES (AMP / FILTER / MOD / PITCH switch, a graph of the selected envelope
-   and its knobs), and a strip below: UNISON, SUB / NOISE, STRING (Decay and Tone for oscillators in String mode),
-   LFO 1 and LFO 2 (shape, Sync, Rate or note value, Depth), VOICE (Poly/Mono/Legato, Glide), ARP. VOICE also has
-   **Bend**: the pitch-bend range in semitones.
-3. **MODULATION tab:** LFO 1 and LFO 2 with large knobs and a Retrigger switch, MOD ENVELOPE and the
-   MODULATION MATRIX: 12 source → target slots with an amount slider from −100 to +100%.
-4. **EFFECTS tab:** on the left, the list of ten effects in chain order – the dot turns an effect on or off, clicking
-   the name scrolls to its panel, dragging the ⋮⋮ handle changes the order. On the right, a panel for every effect with
-   a live graph (switched-off effects are collapsed). The **EQ, Filter, Reverb and Compressor** graphs have points you
+**Window layout:** at the top the Vonar logo (click it for program and licence information), the window size, the preset
+display and the page keys; the macros and the output are always at the bottom.
+1. **Presets:** click the preset display to open the list: categories on the left, search (name, tags, description, mood),
+   moods (Soft, Medium, Sad, Dark, Aggressive) and tags at the top. A click loads a preset and leaves the list open.
+   The `<` `>` keys go to the previous / next preset of the chosen list. **Save** stores a user preset. The small
+   **100 %** beside the logo changes the size of the window (you can also drag the corner).
+2. **Synth:** Osc A and Osc B (wavetable, the table shown as a surface, a large Position knob, Warp – click its name to
+   choose the mode –, Level, Pan, Unison, Octave, Semi, Fine, and the **String** key for a plucked string), Filter (type,
+   curve, a large Cutoff knob, Resonance, Drive, Env amount, Keytrack, Vowel), Envelopes (the Amp / Filter / Mod / Pitch
+   keys choose which one the graph and the faders show), and a strip below: LFO 1 and LFO 2 (the shape list also has note
+   lengths and retrigger), Unison, Sub (with its shape) and Noise, String, Voice (Glide, **Bend**: the pitch-bend range in
+   semitones), Arp. The small display on the right has Poly / Mono / Legato and the arpeggiator: on / off, direction, rate.
+3. **Mod:** LFO 1 and LFO 2 with large knobs, Sync and Retrigger, the Mod envelope, and 12 connections: source → target
+   with an amount from −100 to +100 %.
+4. **Effects:** the display shows the graph of the chosen effect and below it all ten in the order of the sound. A click
+   chooses an effect, its lamp switches it on or off, dragging sideways changes the order; the knobs below belong to the
+   chosen effect, and turning one switches the effect on. The **EQ, Filter, Reverb and Compressor** graphs have points you
    can drag: EQ – band frequency and gain (mouse wheel on the middle band: Q), Filter – Cutoff and Resonance,
-   Reverb – Low Cut and High Cut, Compressor – threshold (up/down: ratio). Double-click a point to reset it.
-   The **KEEP LOW** switch on Distortion distorts only the range above about 160 Hz.
-5. **MACROS:** next to each knob are its name (double-click to rename), the target(s) it controls, and its value.
+   Reverb – Low cut and High cut, Compressor – threshold (up/down: ratio). Double-click a point to reset it.
+   **Low end: clean** on Distortion distorts only the range above about 160 Hz.
+5. **Macros:** below each knob are its name (double-click to rename), what it moves, and its value.
 
 **User presets** are saved as JSON files in `%APPDATA%\Vonar\Presets` (on Linux `~/.config/Vonar/Presets`). You can
-copy them between computers; afterwards choose *Rescan user presets* in the preset menu.
+copy them between computers; afterwards choose *Look for new files* in the preset list.
 
-**MIDI controllers:** pitch bend (set the range with the **Bend** knob in VOICE, 0–24 semitones, default 2), sustain
+**MIDI controllers:** pitch bend (set the range with the **Bend** knob on the Synth page, 0–24 semitones, default 2), sustain
 pedal (CC64, also works with the arpeggiator), Mod Wheel and Aftertouch (as modulation sources), and
 All Notes/Sound Off.
 
 Preset categories: Bass, Lead, Guitar, Pluck, Keys, Bell, Pad, Strings, Brass, Woodwind, Arp, Drums, FX. Every preset
-has a mood (Mood filter). Drums are tuned to C3; other keys change their pitch. The preset menu is sorted by category,
-then alphabetically; pick a style (e.g. "Industrial", "House", "Cinematic", "Lo-Fi") with the tag filter.
+has a mood (the row above the list). Drums are tuned to C3; other keys change their pitch. The preset list is sorted by category,
+then alphabetically; pick a style (e.g. "Industrial", "House", "Cinematic", "Lo-Fi") in the tag list.
 
 ## Testing
 
@@ -204,7 +203,8 @@ Copyright © 2026 Xami.
 
 - **JUCE 8** (audio framework, Raw Material Software Limited) – used under the AGPLv3, compatible with Vonar's licence.
   JUCE includes Steinberg's VST3 SDK (MIT licence). VST is a trademark of Steinberg Media Technologies GmbH.
-- Interface font **Oxanium** – SIL Open Font License 1.1 (`resources/fonts/OFL-Oxanium.txt`).
+- Interface font **Barlow** – SIL Open Font License 1.1 (`resources/fonts/OFL-Barlow.txt`).
+- The front plate and the knobs in `resources/skin/` are our own 3D model, rendered with Blender (`tools/skin/`).
 - All wavetables, presets and artwork were made for this project (the wavetables are generated in code). No code,
   tables, presets or artwork from other synthesizers were used.
 - Presets describe only the character of the sound; they contain no names of artists, albums, songs or brands, and

@@ -397,3 +397,15 @@ Użytkownik zauważył, że wiele brzmień jest do siebie podobnych, i poprosił
 - Repo zostaje prywatne do chwili publikacji 1.0, żeby ludzie od razu zobaczyli gotową wersję.
 - **README po angielsku** (2026-11-13, wybór użytkownika): repo jest publiczne, więc pierwsza strona musi być
   zrozumiała dla wszystkich. Polskiej kopii nie ma (mniej do pilnowania); notatki w `docs/` zostają po polsku.
+
+## Nowe okno (2026-12-24)
+- **Wygląd:** wybór użytkownika z trzech propozycji – „Pulpit”, ale czarny; potem zgoda na wprowadzenie. Makiety i ich
+  źródła są w repo `itsXami/drum-synth`, `docs/mockups/vonar/`.
+- **Płyta z Blendera:** obudowa, gałki, suwaki, klawisze i ekrany to jeden model 3D (`tools/skin/`), zapisany jako trzy
+  obrazy (po jednym na stronę) i cztery części ruchome. Wtyczka dorysowuje tylko wskazówki gałek, napisy i wykresy.
+  Współrzędne: `tools/skin/layout.py` i te same liczby w `namespace place` (`Source/ui/Skin.h`) – zmieniać razem.
+- **Okno 1240×800**, skalowanie 75–200 % bez zmian; przy pierwszym otwarciu nie większe niż ekran.
+- **Krój Barlow** zamiast Oxanium. Pliki Oxanium zostają w repo tylko dla starych generatorów makiet (`tools/ui`).
+- **Bez zmian:** brzmienie, presety, ID parametrów, kody wtyczki i format zapisu projektu.
+- **Kliknięcia:** przyciski reagują na wciśnięcie, a wyszukiwarka bierze klawiaturę dopiero po kliknięciu. W DRUMS brak
+  tego powodował gubienie kliknięć w FL Studio.

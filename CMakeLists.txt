@@ -36,12 +36,20 @@ juce_add_binary_data(VOLT_Presets
     SOURCES     ${VOLT_PRESET_FILES})
 set_target_properties(VOLT_Presets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# UI font (Oxanium, SIL Open Font License – see resources/fonts/OFL-Oxanium.txt)
+# UI font (Barlow, SIL Open Font License – see resources/fonts/OFL-Barlow.txt)
 juce_add_binary_data(VOLT_Fonts
     HEADER_NAME VoltFontData.h
     NAMESPACE   VoltFontData
-    SOURCES     resources/fonts/Oxanium-Medium.ttf resources/fonts/Oxanium-SemiBold.ttf)
+    SOURCES     resources/fonts/Barlow-Medium.ttf resources/fonts/Barlow-SemiBold.ttf)
 set_target_properties(VOLT_Fonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The front plate and its moving parts, rendered with tools/skin
+file(GLOB VOLT_SKIN_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/skin/*.jpg" "${CMAKE_CURRENT_SOURCE_DIR}/resources/skin/*.png")
+juce_add_binary_data(VOLT_Skin
+    HEADER_NAME VoltSkinData.h
+    NAMESPACE   VoltSkinData
+    SOURCES     ${VOLT_SKIN_FILES})
+set_target_properties(VOLT_Skin PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # ---------------------------------------------------------------------------
 # Core sources shared by the plugin, the tests and the renderer.
@@ -65,6 +73,7 @@ target_compile_definitions(VoltCore INTERFACE
 target_link_libraries(VoltCore INTERFACE
     VOLT_Presets
     VOLT_Fonts
+    VOLT_Skin
     juce::juce_audio_utils
     juce::juce_audio_formats
     juce::juce_dsp

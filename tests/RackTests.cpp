@@ -305,11 +305,10 @@ struct RackTests final : juce::UnitTest
             rack->toggle (fx::Eq);
             expectEquals (raw (s, FxEqOn), 1.0f, "clicking the dot switches the EQ on");
             rack->refresh();
-            FxPanel* eq = nullptr;
-            for (auto* p : rack->panels())
-                if (p->effect == fx::Eq) eq = p;
-            expect (eq != nullptr && eq->isVisible() && eq->graph.isVisible());
-            auto& g = eq->graph;
+            rack->select (fx::Eq);
+            expectEquals (rack->getSelected(), (int) fx::Eq);
+            auto& g = rack->graph();
+            expect (g.isVisible());
             const auto handles = g.handles();
             expectEquals ((int) handles.size(), 3);
             const auto area = g.getLocalBounds().toFloat().reduced (8.0f);
@@ -324,21 +323,71 @@ struct RackTests final : juce::UnitTest
             // The filter point: right = higher cutoff.
             rack->toggle (fx::Filter);
             rack->refresh();
-            for (auto* p : rack->panels())
-                if (p->effect == fx::Filter)
-                {
-                    const float before = raw (s, FxfCutoff);
-                    const auto hp = p->graph.handlePosition (0);
-                    p->graph.dragHandleTo (0, hp.translated (60.0f, 0.0f));
-                    expectGreaterThan (raw (s, FxfCutoff), before * 1.5f);
-                }
+            rack->select (fx::Filter);
+            const float before = raw (s, FxfCutoff);
+            const auto hp = rack->graph().handlePosition (0);
+            rack->graph().dragHandleTo (0, hp.translated (100.0f, 0.0f));
+            expectGreaterThan (raw (s, FxfCutoff), before * 1.5f);
 
-            // Drag the reverb row to the top of the list.
-            rack->dragRow (fx::Reverb, 30);
+            // Drag the reverb to the start of the chain.
+            rack->dragTo (fx::Reverb, 60);
             expectEquals (rack->order()[0], (int) fx::Reverb);
             expectEquals (PresetManager::getFxOrder (s)[0], (int) fx::Reverb, "order stored in the state");
-            ve->getPanel().setTab (volt::ui::MainPanel::FxTab);
-            ve->getPanel().refresh();
+            for (int tab : { volt::ui::MainPanel::FxTab, volt::ui::MainPanel::ModTab, volt::ui::MainPanel::SynthTab })
+            {
+                ve->getPanel().setTab (tab);
+                ve->getPanel().refresh();
+            }
+            for (int env = 0; env < 4; ++env) { ve->getPanel().setEnvelope (env); ve->getPanel().refresh(); }
+        }
+
+        beginTest ("Interface: every shown value can be typed back");
+        {
+            VoltAudioProcessor proc;
+            auto& s = proc.apvts;
+            juce::Random rnd (5);
+            for (int i = 0; i < NumParams; ++i)
+                for (int k = 0; k < 12; ++k)
+                {
+                    auto& p = volt::ui::parameter (s, i);
+                    p.setValueNotifyingHost (k == 0 ? 0.0f : k == 1 ? 1.0f : rnd.nextFloat());
+                    const auto shown = volt::ui::displayText (s, i);
+                    expect (shown.isNotEmpty(), spec (i).id);
+                    if (spec (i).type == ParamType::Bool || (i == FltVowel && shown.contains ("-"))) continue;
+                    float v = 0;
+                    expect (volt::ui::parseDisplayText (i, shown, v), juce::String (spec (i).id) + " cannot read " + shown);
+                    volt::ui::setOnce (s, i, v);
+                    expectEquals (volt::ui::displayText (s, i), shown, spec (i).id);
+                }
+        }
+
+        beginTest ("Interface: the preset list, its filters and the arrows; the sheets open");
+        {
+            VoltAudioProcessor proc;
+            auto& presets = proc.getPresetManager();
+            volt::ui::PresetFilter f;
+            expectEquals (f.apply (presets).size(), presets.getPresets().size());
+            f.category = "Bass";
+            const auto bass = f.apply (presets);
+            expect (! bass.empty() && bass.size() < presets.getPresets().size());
+            for (int i : bass) expectEquals (presets.getPresets()[(size_t) i].category, juce::String ("Bass"));
+            expectEquals (f.apply (presets, true).size(), presets.getPresets().size());
+            volt::ui::PresetName shown (presets, f);
+            for (int k = 0; k < 3; ++k) { shown.step (1); expectEquals (presets.getCurrentIndex(), bass[(size_t) k]); }
+            shown.step (-1);
+            expectEquals (presets.getCurrentIndex(), bass[1]);
+            f.query = "zzzz-nothing";
+            expect (f.apply (presets).empty());
+
+            std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+            auto& panel = dynamic_cast<VoltAudioProcessorEditor&> (*ed).getPanel();
+            panel.showBrowser (true);
+            expect (panel.getBrowser() != nullptr && panel.getBrowser()->numShown() == (int) presets.getPresets().size());
+            panel.refresh();
+            panel.showBrowser (false);
+            expect (panel.getBrowser() == nullptr);
+            panel.showSave();
+            panel.showAbout();
         }
     }
 };

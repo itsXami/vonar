@@ -1,7 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
-#include "VoltLookAndFeel.h"
+#include "Theme.h"
 #include "../dsp/Wavetables.h"
 #include "../Params.h"
 #include "../dsp/Formants.h"
@@ -9,6 +9,7 @@
 
 namespace volt::ui
 {
+// The contents of the displays. The dark glass itself is part of the plate.
 // Shows the selected wavetable: a few faint neighbouring frames for depth and the current frame in the accent colour.
 class WavetableView final : public juce::Component
 {
@@ -41,17 +42,17 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat().withTrimmedBottom (1.0f);
-        VoltLookAndFeel::drawDisplay (g, r);
+        const auto r = getLocalBounds().toFloat();
 
         // The table as a surface: frames drawn back to front, each one hiding what lies behind it.
         const auto& wt = WavetableBank::get()[juce::jmax (0, lastTable)];
-        const float pad = 14.0f;
-        const float depthX = r.getWidth() * 0.26f, depthY = r.getHeight() * 0.44f;
+        const float pad = 2.0f;
+        const float depthX = r.getWidth() * 0.24f, depthY = r.getHeight() * 0.42f;
         const float plotW = r.getWidth() - 2.0f * pad - depthX;
         const float amp = (r.getHeight() - 2.0f * pad - depthY) * 0.5f;
-        const auto colour = lastOn ? colours::osc : colours::dimText;
-        const int frames = 18, pts = 96;
+        const auto colour = lastOn ? colours::osc : colours::dim;
+        const int frames = 20, pts = 110;
+        const juce::Colour glass { 0xff0d1011 };
 
         auto frame = [&] (float d, bool current) {
             const float x0 = r.getX() + pad + d * depthX;
@@ -68,19 +69,17 @@ public:
             body.lineTo (x0 + plotW, yc + amp + 2.0f);
             body.lineTo (x0, yc + amp + 2.0f);
             body.closeSubPath();
-            g.setColour (colours::inset);
+            g.setColour (glass);
             g.fillPath (body);
             if (current)
             {
-                g.setColour (colour.withAlpha (0.16f));
-                g.strokePath (line, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
                 g.setColour (colour);
                 g.strokePath (line, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             }
             else
             {
                 const bool behind = d > lastPos;
-                g.setColour (colour.withAlpha (0.2f + 0.38f * (1.0f - d) * (behind ? 0.6f : 1.0f)));
+                g.setColour (glass.interpolatedWith (colour, 0.22f + 0.36f * (1.0f - d) * (behind ? 0.7f : 1.0f)));
                 g.strokePath (line, juce::PathStrokeType (1.0f));
             }
         };
@@ -99,11 +98,8 @@ public:
             frame (d, false);
         }
 
-        g.setFont (VoltLookAndFeel::font (11.0f));
-        g.setColour (lastString ? colours::osc : colours::faint);
-        const auto readout = lastString ? juce::String ("String: pluck shape")
-                                        : juce::String (juce::roundToInt (lastPos * (float) (kWtFrames - 1)) + 1) + " / " + juce::String (kWtFrames);
-        g.drawText (readout, getLocalBounds().reduced (9, 6), juce::Justification::topRight);
+        const auto frameText = lastString ? juce::String ("pluck") : juce::String (juce::roundToInt (lastPos * (float) (kWtFrames - 1)) + 1) + " / " + juce::String (kWtFrames);
+        text (g, frameText, r.withTop (r.getBottom() - 15), colours::dim, juce::Justification::centredRight, 12.0f);
     }
 
 private:
@@ -196,27 +192,18 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat().withTrimmedBottom (1.0f);
-        VoltLookAndFeel::drawDisplay (g, r);
-        const auto area = r.reduced (10.0f, 8.0f).withTrimmedBottom (12.0f);
+        const auto r = getLocalBounds().toFloat();
+        const auto area = r;
         const float minDb = -36.0f, maxDb = 24.0f;
         auto xOf = [&] (float f) { return area.getX() + area.getWidth() * std::log (f / 20.0f) / std::log (1000.0f); };
         auto yOf = [&] (float db) { return area.getY() + area.getHeight() * (maxDb - juce::jlimit (minDb, maxDb, db)) / (maxDb - minDb); };
 
-        g.setFont (VoltLookAndFeel::font (10.0f));
-        const std::pair<float, const char*> marks[] = { { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } };
-        for (const auto& [f, name] : marks)
+        for (const auto& [f, name] : { std::pair<float, const char*> { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } })
         {
-            g.setColour (colours::grid);
+            g.setColour (colours::track);
             g.fillRect (xOf (f), area.getY(), 1.0f, area.getHeight());
-            g.setColour (colours::faint);
-            g.drawText (name, (int) xOf (f) - 20, (int) area.getBottom() + 1, 40, 12, juce::Justification::centred);
+            text (g, name, { xOf (f) + 4, area.getY() - 1, 30, 14 }, colours::faint, juce::Justification::centredLeft, 11.0f);
         }
-        g.setColour (colours::grid);
-        g.fillRect (area.getX(), yOf (0.0f), area.getWidth(), 1.0f);
-        g.fillRect (area.getX(), yOf (-24.0f), area.getWidth(), 1.0f);
-        g.setColour (colours::faint);
-        g.drawText ("0 dB", (int) area.getX() + 3, (int) yOf (0.0f) - 13, 40, 12, juce::Justification::left);
 
         const int t = juce::roundToInt (last[0]);
         juce::Path curve;
@@ -232,8 +219,7 @@ public:
         fill.lineTo (area.getRight(), area.getBottom());
         fill.lineTo (area.getX(), area.getBottom());
         fill.closeSubPath();
-        g.setGradientFill (juce::ColourGradient (colours::filter.withAlpha (0.30f), 0.0f, area.getY(),
-                                                 colours::filter.withAlpha (0.02f), 0.0f, area.getBottom(), false));
+        g.setColour (colours::filter.withAlpha (0.15f));
         g.fillPath (fill);
         g.setColour (colours::filter);
         g.strokePath (curve, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -270,11 +256,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat().withTrimmedBottom (1.0f);
-        VoltLookAndFeel::drawDisplay (g, r);
-        g.setColour (colours::grid);
-        g.fillRect (r.getX() + 6.0f, r.getCentreY(), r.getWidth() - 12.0f, 1.0f);
-
+        const auto r = getLocalBounds().toFloat();
         const int n = (int) ring.size();
         const int view = 512;
         int start = (writePos - view - 512 + n * 2) % n; // search window for a rising zero crossing
@@ -284,7 +266,7 @@ public:
             if (ring[(size_t) a] <= 0.0f && ring[(size_t) b] > 0.0f) { start = a; break; }
         }
         juce::Path p;
-        const auto area = r.reduced (6.0f, 8.0f);
+        const auto area = r.reduced (0.0f, 1.0f);
         for (int i = 0; i < view; ++i)
         {
             const float v = juce::jlimit (-1.0f, 1.0f, ring[(size_t) ((start + i) % n)]);
@@ -292,8 +274,8 @@ public:
             const float y = area.getCentreY() - v * area.getHeight() * 0.5f;
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
-        g.setColour (colours::value);
-        g.strokePath (p, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (colours::text);
+        g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
 private:
@@ -344,12 +326,9 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat().withTrimmedBottom (1.0f);
-        VoltLookAndFeel::drawDisplay (g, r);
-        const auto area = r.reduced (12.0f, 16.0f);
-        g.setColour (colours::grid);
-        for (int k = 1; k < 4; ++k)
-            g.fillRect (area.getX() + area.getWidth() * (float) k / 4.0f, r.getY() + 5.0f, 1.0f, r.getHeight() - 10.0f);
+        const auto r = getLocalBounds().toFloat();
+        const auto area = r.reduced (4.0f, 4.0f);
+        g.setColour (colours::track);
 
         juce::Path line;
         std::vector<juce::Point<float>> nodes;
@@ -383,18 +362,14 @@ public:
             nodes = { { xa, yt }, { xd, ys }, { xr, ys }, { xe, yb } };
             juce::Path fill (line);
             fill.closeSubPath();
-            g.setColour (colours::env.withAlpha (0.13f));
+            g.setColour (colours::env.withAlpha (0.15f));
             g.fillPath (fill);
         }
         g.setColour (colours::env);
         g.strokePath (line, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         for (const auto& n : nodes)
         {
-            const auto box = juce::Rectangle<float> (7.0f, 7.0f).withCentre (n);
-            g.setColour (colours::inset);
-            g.fillRect (box);
-            g.setColour (colours::env);
-            g.drawRect (box, 1.6f);
+            g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre (n));
         }
     }
 
@@ -431,11 +406,8 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat().withTrimmedBottom (1.0f);
-        VoltLookAndFeel::drawDisplay (g, r);
-        const auto area = r.reduced (7.0f, 9.0f);
-        g.setColour (colours::grid);
-        g.fillRect (area.getX(), area.getCentreY(), area.getWidth(), 1.0f);
+        const auto r = getLocalBounds().toFloat();
+        const auto area = r.reduced (0.0f, 1.0f);
         static const float steps[8] = { 0.3f, -0.7f, 0.9f, -0.2f, 0.55f, -0.95f, 0.1f, 0.75f };
         auto valueAt = [&] (float t) {
             const float ph = t - std::floor (t);
@@ -498,18 +470,18 @@ public:
         const float w = ((float) getWidth() - 4.0f) * 0.5f;
         for (int c = 0; c < 2; ++c)
         {
-            const auto bar = juce::Rectangle<float> ((float) c * (w + 4.0f), 0.0f, w, (float) getHeight() - 1.0f);
-            VoltLookAndFeel::drawDisplay (g, bar);
-            const auto in = bar.reduced (1.5f);
+            const auto in = juce::Rectangle<float> ((float) c * (w + 4.0f), 0.0f, w, (float) getHeight());
+            g.setColour (colours::track);
+            g.fillRect (in);
             auto yOf = [&] (float db) { return in.getBottom() - in.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 48.0f); };
             if (level[c] > -48.0f)
             {
-                g.setColour (level[c] > -0.6f ? colours::filter : colours::value);
+                g.setColour (level[c] > -0.6f ? colours::filter : colours::env);
                 g.fillRect (juce::Rectangle<float>::leftTopRightBottom (in.getX(), yOf (level[c]), in.getRight(), in.getBottom()));
             }
             if (hold[c] > -48.0f)
             {
-                g.setColour (colours::macro);
+                g.setColour (colours::text);
                 g.fillRect (in.getX(), yOf (hold[c]), in.getWidth(), 1.5f);
             }
         }

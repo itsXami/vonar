@@ -437,3 +437,11 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
   (`docs/`, `CONTRIBUTING.md`) zostają po polsku; README to zaznacza.
 - 2026-11-14 (prośba użytkownika, zmiana decyzji): `CONTRIBUTING.md` po angielsku, bo linkują do niego angielskie
   README i strona `xami-sound.pages.dev`; polska treść w `CONTRIBUTING.pl.md`. Notatki w `docs/` zostają po polsku.
+
+## Nowe okno (2026-12-24, gałąź `claude/stoic-keller-6cfim0`)
+- Trzy strony (Synth, Mod, Effects), lista presetów z kategoriami, nastrojami, tagami i wyszukiwarką, okienka zapisu
+  i „O programie”, menu rozmiaru. Wszystkie dotychczasowe funkcje zostały. Kod: `Source/ui/MainPanel.*`, `Presets.*`,
+  `FxRack.*`, `Controls.*`, `Views.h`, `Skin.*`, `Theme.*`.
+- Sprawdzone na Linuksie: 70 grup testów, 0 błędów (nowe: każdą pokazaną wartość da się wpisać z powrotem; lista
+  presetów); pluginval; render 328 presetów; klikanie prawdziwą myszką (`VOLT_Render --live SEKUNDY`).
+- 🟡 Do sprawdzenia przez użytkownika: okno w FL Studio. `main` i wydanie 1.0.0 bez zmian.
