@@ -409,3 +409,12 @@ Użytkownik zauważył, że wiele brzmień jest do siebie podobnych, i poprosił
 - **Bez zmian:** brzmienie, presety, ID parametrów, kody wtyczki i format zapisu projektu.
 - **Kliknięcia:** przyciski reagują na wciśnięcie, a wyszukiwarka bierze klawiaturę dopiero po kliknięciu. W DRUMS brak
   tego powodował gubienie kliknięć w FL Studio.
+
+## Funkcje 1.1 (2026-12-24)
+- **Rysowany LFO to osobny przełącznik** (`lfo1_drawn`, `lfo2_drawn`), a nie szósty kształt na liście: dołożenie pozycji do
+  listy przesunęłoby automatykę kształtu w starych projektach. Nowe parametry są na końcu i domyślnie wyłączone.
+- **Rysunek jest tekstem w stanie projektu** (`lfo1Curve`) i w presecie (`lfo_curves`). Wątek audio dostaje gotową tablicę
+  przez potrójny bufor bez blokad (`Source/dsp/LfoTable.h`).
+- **Przeciąganie bez kreski**, z obwódkami i małym pokrętłem przy gałce: wybór użytkownika. Kolory i rysunek własne.
+- **Upuszczenie nigdy nie zastępuje połączenia:** używa pierwszego wolnego z 12, a gdy ich brak, mówi o tym.
+- **Ulubione poza presetami**, w jednym pliku tekstowym z nazwami: zostają po aktualizacji wtyczki i są wspólne dla projektów.

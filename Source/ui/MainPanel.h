@@ -3,6 +3,8 @@
 #include "../PluginProcessor.h"
 #include "Controls.h"
 #include "FxRack.h"
+#include "LfoEditor.h"
+#include "ModLinks.h"
 #include "Presets.h"
 #include "Views.h"
 
@@ -55,6 +57,13 @@ public:
     Browser* getBrowser() noexcept { return browser.get(); }
     void showSave();
     void showAbout();
+    void showLfo (int lfo);                   // the drawing over the middle of the window; -1 closes it
+    LfoEditor* getLfoEditor() noexcept { return lfoEditor.get(); }
+    // Dragging an LFO onto a knob: the target under `at`, or -1; and what happens when it is dropped there.
+    Knob* targetAt (juce::Point<float> at, int& target) const;
+    void dragLfo (int lfo, juce::Point<float> at);
+    void dropLfo (int lfo, juce::Point<float> at);
+    AmountDial& getDial (int slot) { return *dials[(size_t) slot]; }
 
     std::function<void (double)> onScale;     // the size was chosen from the menu
     std::function<double()> largestScale;     // that fits on the screen
@@ -68,6 +77,10 @@ private:
     void buildRow();
     void openSheet (std::unique_ptr<Sheet>);
     void showScaleMenu();
+    bool isShown (const Knob&) const;
+    juce::Point<float> middleOf (const Knob&) const;
+    int findConnection (int source, int target) const;     // its slot, or a free one, or -1
+    void refreshLinks();
 
     VoltAudioProcessor& processor;
     State& state;
@@ -86,6 +99,14 @@ private:
     std::unique_ptr<Logo> logo;
     std::unique_ptr<Browser> browser;
     std::unique_ptr<Sheet> sheet;
+    std::unique_ptr<LfoEditor> lfoEditor;
+    std::array<CurveHistory, 2> drawings;
+    LinkLayer links;
+    std::vector<std::unique_ptr<LfoGrip>> grips;
+    std::vector<std::unique_ptr<AmountDial>> dials;        // one per connection
+    double overKey = 0;                       // since when an LFO is held over the key of another page
+    int dragged = 0;
+    juce::Point<float> draggedTo;
 
     std::vector<WavetableView*> tables;
     std::vector<LfoView*> lfos[2];            // by page

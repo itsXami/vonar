@@ -341,10 +341,12 @@ void SynthEngine::beginChunk (int n) noexcept
             inc = (double) raw[b + 2] / sampleRate;
         }
         ctx.lfoInc[l] = inc;
-        ctx.lfoRetrig[l] = raw.b (b + 5);
+        ctx.lfoOnce[l] = raw.b (Lfo1_Once + l);
+        ctx.lfoRetrig[l] = raw.b (b + 5) || ctx.lfoOnce[l];
+        ctx.lfoTable[l] = raw.b (Lfo1_Drawn + l) ? &lfoTables[l].read() : nullptr;
         ctx.lfoShape[l] = raw.i (b + 0);
         ctx.lfoDepth[l] = sm[(size_t) (b + 4)];
-        globalLfo[l].setShape (ctx.lfoShape[l]);
+        globalLfo[l].setShape (ctx.lfoShape[l], ctx.lfoTable[l]);
         if (sync)
             globalLfo[l].setPhase (chunkPpq / beats);
         else
@@ -366,17 +368,35 @@ void SynthEngine::beginChunk (int n) noexcept
     ctx.glideAlpha = glide > 1.0e-3f ? 1.0f - std::exp (-4.6051702f * (float) n / (glide * (float) sampleRate)) : 1.0f;
 }
 
-void SynthEngine::computeGlobalMods (float* dst) const noexcept
+const Voice* SynthEngine::newestVoice() const noexcept
 {
-    // Global targets use free-running LFOs, controllers, macros and the newest sounding voice.
     const Voice* newest = nullptr;
     for (const auto& v : voices)
         if (v.isActive() && (newest == nullptr || v.age > newest->age))
             newest = &v;
+    return newest;
+}
+
+void SynthEngine::showLfos() noexcept
+{
+    const auto* v = newestVoice();
+    shownSounding.store (v != nullptr, std::memory_order_relaxed);
+    for (int l = 0; l < 2 && v != nullptr; ++l)
+    {
+        shownPhase[l].store (ctx.lfoRetrig[l] ? v->getLfoPhase (l) : (float) globalLfo[l].getPhase(), std::memory_order_relaxed);
+        shownValue[l].store (v->lastLfo[l], std::memory_order_relaxed);
+    }
+}
+
+void SynthEngine::computeGlobalMods (float* dst) const noexcept
+{
+    // Global targets use free-running LFOs, controllers, macros and the newest sounding voice. An LFO that plays once per note
+    // has no free-running copy: it follows that voice.
+    const Voice* newest = newestVoice();
 
     float src[choices::NumModSources] {};
-    src[choices::SrcLfo1] = ctx.lfoGlobal[0];
-    src[choices::SrcLfo2] = ctx.lfoGlobal[1];
+    src[choices::SrcLfo1] = ctx.lfoOnce[0] ? onceHeld[0] : ctx.lfoGlobal[0];
+    src[choices::SrcLfo2] = ctx.lfoOnce[1] ? onceHeld[1] : ctx.lfoGlobal[1];
     src[choices::SrcFilterEnv] = newest != nullptr ? newest->lastFenv : 0.0f;
     src[choices::SrcVelocity] = newest != nullptr ? newest->velocity : 0.0f;
     src[choices::SrcModWheel] = modWheel;
@@ -412,6 +432,10 @@ void SynthEngine::renderChunk (float* L, float* R, int n) noexcept
         chunkPpq += (double) n / sampleRate * (transport.bpm / 60.0);
         return;   // output stays silent, the effects keep their (already silent) state
     }
+
+    for (int l = 0; l < 2; ++l)
+        if (const auto* v = ctx.lfoOnce[l] ? newestVoice() : nullptr)
+            onceHeld[l] = v->lastLfo[l];
 
     float gdst[choices::NumModDests] {};
     computeGlobalMods (gdst);
@@ -564,5 +588,6 @@ void SynthEngine::process (float* outL, float* outR, int numSamples, const juce:
         handleMidi ((*it).getMessage());
         ++it;
     }
+    showLfos();
 }
 } // namespace volt

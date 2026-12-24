@@ -393,6 +393,8 @@ void Pick::refresh()
 {
     const auto before = valueText;
     ParamControl::refresh();
+    if (drawn >= 0)
+        if (const auto w = plainValue (state, drawn) >= 0.5f ? juce::String ("Drawn") : displayText (state, index); w != valueText) { valueText = w; repaint(); }
     if (words.size() == 2) if (const auto w = words[norm >= 0.5f ? 1 : 0]; w != valueText) { valueText = w; repaint(); }
     if (valueText != before && onWidth) onWidth (idealWidth());
 }
@@ -413,16 +415,34 @@ void Pick::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) { showMenu(); return; }
     if (onTouch) onTouch();
     if (spec (index).type == ParamType::Bool) { setNorm (norm >= 0.5f ? 0.0f : 1.0f); return; }
-    if (switches.empty()) { showChoices (*this, getLocalBounds(), state, index); return; }
+    if (switches.empty() && drawn < 0) { showChoices (*this, getLocalBounds(), state, index); return; }
     juce::PopupMenu m;
     const auto items = displayChoices (index);
     for (int i = 0; i < items.size(); ++i)
-        m.addItem (items[i], true, i == juce::roundToInt (plainValue (state, index)), [this, i] { setOnce (state, index, (float) i); });
-    m.addSeparator();
+        m.addItem (items[i], true, i == juce::roundToInt (plainValue (state, index)) && (drawn < 0 || plainValue (state, drawn) < 0.5f),
+                   [this, i] { setOnce (state, index, (float) i); if (drawn >= 0) setOnce (state, drawn, 0.0f); });
+    if (drawn >= 0)
+        m.addItem ("Drawn...", true, plainValue (state, drawn) >= 0.5f, [this] { setOnce (state, drawn, 1.0f); if (onEdit) onEdit(); });
+    if (! switches.empty()) m.addSeparator();
     for (const auto& [p, name] : switches)
         m.addItem (name, true, plainValue (state, p) >= 0.5f, [this, p = p] { setOnce (state, p, plainValue (state, p) >= 0.5f ? 0.0f : 1.0f); });
     m.setLookAndFeel (&getLookAndFeel());
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withDeletionCheck (*this));
+}
+
+void ValueField::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (colours::well);
+    g.fillRoundedRectangle (r, 3);
+    text (g, valueText, r.reduced (11, 0), isMouseOverOrDragging() ? colours::ink : colours::text, J::centredLeft, 14);
+    if (isList()) chevron (g, { r.getRight() - 15, r.getCentreY() + 1 }, colours::dim);
+}
+
+void ValueField::mouseDown (const juce::MouseEvent& e)
+{
+    if (isList() && ! e.mods.isPopupMenu()) showChoices (*this, getLocalBounds(), state, index);
+    else ParamControl::mouseDown (e);
 }
 
 AmountSlider::AmountSlider (State& s, int p) : ParamControl (s, p), colour (colours::macro)
@@ -501,6 +521,20 @@ void TextButton::paint (juce::Graphics& g)
         const auto c = isMouseOver() ? colours::ink : colour;
         text (g, label, r.withWidth (w), c, J::centredLeft, size);
         chevron (g, { w + 8, r.getCentreY() + 1 }, c.withMultipliedAlpha (0.8f));
+        return;
+    }
+    if (well)
+    {
+        g.setColour (colours::well);
+        g.fillRoundedRectangle (r, 3);
+        text (g, label, r.reduced (11, 0), isMouseOver() ? colours::ink : colours::text, J::centredLeft, size);
+        chevron (g, { r.getRight() - 15, r.getCentreY() + 1 }, colours::dim);
+        return;
+    }
+    if (! isEnabled())
+    {
+        if (fill) { g.setColour (colours::button); g.fillRoundedRectangle (r, 3); }
+        text (g, label, r, colours::faint, J::centred, size, fill);
         return;
     }
     if (fill)

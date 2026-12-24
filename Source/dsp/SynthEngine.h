@@ -39,6 +39,12 @@ public:
             packed |= (uint64_t) (o[(size_t) i] & 0xF) << (4 * i);
         fxOrderPacked.store (packed, std::memory_order_relaxed);
     }
+    // Drawn LFO shapes (any thread but the audio thread).
+    void setLfoTable (int lfo, const LfoTable& t) noexcept { lfoTables[lfo & 1].write (t); }
+    // For the interface: where the LFO of the newest note is, 0 to 1 and as -1 to +1 with its depth. Nothing while silent.
+    bool isSounding() const noexcept { return shownSounding.load (std::memory_order_relaxed); }
+    float getLfoPhase (int lfo) const noexcept { return shownPhase[lfo & 1].load (std::memory_order_relaxed); }
+    float getLfoValue (int lfo) const noexcept { return shownValue[lfo & 1].load (std::memory_order_relaxed); }
     int getNonFiniteCount() const noexcept { return fx.getNonFiniteCount(); }
 
 private:
@@ -55,6 +61,7 @@ public:
     bool isIdleAsleep() const noexcept { return fxAsleep; }
 private:
     void computeGlobalMods (float* dst) const noexcept;
+    const Voice* newestVoice() const noexcept;
 
     double sampleRate = 44100.0;
     std::array<Voice, kMaxVoices> voices;
@@ -66,6 +73,11 @@ private:
     bool smInit = false;
 
     Lfo globalLfo[2];
+    LfoTableBox lfoTables[2];
+    float onceHeld[2] {};           // where an LFO that plays once ended, for the effects
+    std::atomic<bool> shownSounding { false };
+    std::atomic<float> shownPhase[2] {}, shownValue[2] {};
+    void showLfos() noexcept;
     std::array<double, 16> lfoDivBeats {};
     std::array<double, 8> arpRateBeats {};
     std::array<double, 16> delayBeats {};

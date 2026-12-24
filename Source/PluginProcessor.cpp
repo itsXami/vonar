@@ -11,6 +11,7 @@ VoltAudioProcessor::VoltAudioProcessor()
     apvts.state.addListener (this);
     presetManager->loadPresetByName ("Init");
     syncFxOrder();
+    for (int l = 0; l < 2; ++l) syncLfoCurve (l);
 }
 
 int VoltAudioProcessor::pullScope (float* dest, int maxSamples)

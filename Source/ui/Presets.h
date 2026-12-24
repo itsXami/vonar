@@ -10,7 +10,8 @@ struct PresetFilter
 {
     juce::String category, mood, tag, query;
     bool mine = false;                        // only presets saved by the user
-    bool isEmpty() const { return category.isEmpty() && mood.isEmpty() && tag.isEmpty() && query.isEmpty() && ! mine; }
+    bool favourites = false;                  // only presets with a star
+    bool isEmpty() const { return category.isEmpty() && mood.isEmpty() && tag.isEmpty() && query.isEmpty() && ! mine && ! favourites; }
     std::vector<int> apply (const PresetManager&, bool ignoreCategory = false) const;
 };
 
@@ -23,10 +24,14 @@ public:
     void refresh();
     void step (int delta);
     void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onPress) onPress(); }
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override { if (const bool s = e.x < kStar; s != overStar) { overStar = s; repaint(); } }
+    void mouseEnter (const juce::MouseEvent& e) override { overStar = e.x < kStar; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { overStar = false; repaint(); }
+    juce::String getTooltip() override;
 private:
+    static constexpr int kStar = 40;          // the star is left of this
+    bool overStar = false, marked = false;
     PresetManager& presets;
     PresetFilter& filter;
     juce::String name, details;
@@ -54,8 +59,8 @@ private:
         void mouseDown (const juce::MouseEvent&) override;
         void mouseMove (const juce::MouseEvent& e) override { if (const int r = e.y / kRow; r != hover) { hover = r; repaint(); } }
         void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
-        static constexpr int kRow = 27;
-        std::vector<int> counts;              // all, every category, own presets
+        static constexpr int kRow = 26;
+        std::vector<int> counts;              // favourites, all, every category, own presets
     private:
         Browser& owner;
         int hover = -1;
@@ -72,7 +77,10 @@ private:
         static constexpr int kColumns = 4, kRow = 28;
         std::vector<int> list;
         int hover = -1;
+        bool overStar = false;
     private:
+        static constexpr int kStar = 26;
+        bool isStar (juce::Point<int>) const;
         Browser& owner;
     };
     void changeListenerCallback (juce::ChangeBroadcaster*) override { rebuild(); }

@@ -26,6 +26,7 @@ void text (juce::Graphics&, const juce::String&, juce::Rectangle<float>, juce::C
 float textWidth (const juce::String&, float size = 13.0f, bool bold = false);
 void chevron (juce::Graphics&, juce::Point<float> centre, juce::Colour);                    // "opens a list"
 void arrow (juce::Graphics&, juce::Point<float> centre, bool right, juce::Colour);
+void star (juce::Graphics&, juce::Point<float> centre, float radius, bool on, juce::Colour outline = colours::faint);   // a favourite
 void drawLogo (juce::Graphics&, juce::Point<float> topLeft, float height, juce::Colour, juce::Colour pointer);
 
 class LookAndFeel final : public juce::LookAndFeel_V4

@@ -73,6 +73,8 @@ public:
     Knob (State&, int param, const juce::String& caption, juce::Point<int> centre, int diameter, int width);
     void place (juce::Point<int> centre);
     juce::Point<int> middle() const { return getPosition() + centre; }
+    int getDiameter() const noexcept { return diameter; }
+    float ringRadius() const { return (float) diameter * 0.565f + (diameter < 60 ? 2.0f : 1.0f); }   // just outside the knob
     void setMode (int choiceParam) { mode = choiceParam; refresh(); }   // the name is that of a choice, which opens its list (Warp)
     void setMacroMark (bool);                 // a dot: a macro moves this knob
     void refresh() override;
@@ -123,6 +125,7 @@ public:
     void setWords (const juce::String& off, const juce::String& on) { words = { off, on }; refresh(); }
     void setColour (juce::Colour c) { if (c != colour) { colour = c; repaint(); } }
     void setSwitches (const std::vector<std::pair<int, juce::String>>& s) { switches = s; }   // more lines in the same list
+    void setDrawing (int param, std::function<void()> edit) { drawn = param; onEdit = std::move (edit); refresh(); }   // LFO shapes: one more, drawn by hand
     std::function<void (int width)> onWidth;   // the text got another width
     void refresh() override;
     void paint (juce::Graphics&) override;
@@ -138,6 +141,8 @@ private:
     bool bold;
     juce::StringArray words;
     std::vector<std::pair<int, juce::String>> switches;
+    int drawn = -1;
+    std::function<void()> onEdit;
 };
 
 // How much one connection moves its target: a line from the middle.
@@ -153,6 +158,18 @@ private:
     int lineWidth() const { return getWidth() - kValue; }
     juce::Rectangle<int> valueArea() const override { return getLocalBounds().removeFromRight (kValue - 8); }
     juce::Colour colour;
+};
+
+// A value in a dark field of a sheet: a choice opens its list, anything else is dragged up and down.
+class ValueField final : public ParamControl
+{
+public:
+    ValueField (State& s, int param) : ParamControl (s, param) { refresh(); }
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (! isList() && ! e.mods.isPopupMenu()) typeValue(); }
+private:
+    bool isList() const { return spec (index).type == ParamType::Choice; }
 };
 
 // A key of the plate with its printed name and, for most of them, a lamp. Reacts to the press, not the release: some hosts
@@ -199,13 +216,15 @@ public:
     void setOn (bool b) { if (on != b) { on = b; repaint(); } }
     void setLabel (const juce::String& s) { if (label != s) { label = s; repaint(); } }
     void setMenu (juce::Colour c, float fontSize) { menu = true; colour = c; size = fontSize; }
+    void setWell() { well = true; }           // a list in a dark field of a sheet
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
-    void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onPress) onPress(); }
+    void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && isEnabled() && onPress) onPress(); }
+    void enablementChanged() override { repaint(); }
 private:
     juce::String label;
-    bool fill, on = false, menu = false;
+    bool fill, on = false, menu = false, well = false;
     juce::Colour colour = colours::text;
     float size = 14.0f;
 };

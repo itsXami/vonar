@@ -8,7 +8,7 @@ Main target: **Windows x64 and FL Studio**. Free and open source (AGPLv3), no re
 
 ![The Vonar interface – Synth page](docs/ui-snapshot.png)
 
-See also the [Mod](docs/ui-modulation.png) and [Effects](docs/ui-effects.png) pages.
+See also the [LFO editor](docs/ui-lfo.png) and the [Mod](docs/ui-modulation.png) and [Effects](docs/ui-effects.png) pages.
 
 ## Download
 
@@ -33,10 +33,13 @@ Get the latest version from the [**Releases**](https://github.com/itsXami/vonar/
   talkbox-style sounds), Comb+ and Comb− (metallic resonances); Cutoff, Resonance, Drive, Key Track, Env Amount.
 - **Envelopes:** Amp ADSR, Filter ADSR, Mod Env (a free envelope for any target), Pitch Env (Amount, Decay) for 808s
   and pitch drops.
-- **2 LFOs** (sine, triangle, saw, square, S&H; tempo sync, Rate up to 100 Hz, Depth, Retrigger).
-- **Modulation matrix:** 12 slots (source, target, amount) picked from lists; sources include the LFOs, envelopes,
+- **2 LFOs** (sine, triangle, saw, square, S&H, or a **shape you draw**; tempo sync, Rate up to 100 Hz, Depth, Retrigger,
+  Once).
+- **Drag an LFO onto a knob** to connect them; the knob shows how far it is moved and where it is now.
+- **Modulation matrix:** 12 slots (source, target, amount), also picked from lists; sources include the LFOs, envelopes,
   Velocity, Mod Wheel, Aftertouch, Key Track, Random (a new value for every note) and the macros.
 - **4 macros** with labels saved in the preset.
+- **Favourite presets** with their own list.
 - **Arpeggiator:** Up, Down, UpDown, Random; rate, octaves, gate.
 - **Ten effects in any order, each with an on/off switch:** Distortion (Soft, Tube, Hard, Fold, Bitcrush;
   4× oversampling, Keep Low), Chorus, Phaser, Flanger, Filter (LP / HP / BP / Notch), EQ (3 bands), Pump
@@ -86,14 +89,20 @@ macros. A **yellow dot beside a name** means a macro moves that knob.
 display and the page keys; the macros and the output are always at the bottom.
 1. **Presets:** click the preset display to open the list: categories on the left, search (name, tags, description, mood),
    moods (Soft, Medium, Sad, Dark, Aggressive) and tags at the top. A click loads a preset and leaves the list open.
-   The `<` `>` keys go to the previous / next preset of the chosen list. **Save** stores a user preset. The small
+   A click on a **star** adds a sound to the Favourites, at the top of the list. The `<` `>` keys go to the previous / next preset of the chosen list. **Save** stores a user preset. The small
    **100 %** beside the logo changes the size of the window (you can also drag the corner).
-2. **Synth:** Osc A and Osc B (wavetable, the table shown as a surface, a large Position knob, Warp – click its name to
+2. **Synth:** Osc A and Osc B (wavetable, the current shape drawn as one line, a large Position knob, Warp – click its name to
    choose the mode –, Level, Pan, Unison, Octave, Semi, Fine, and the **String** key for a plucked string), Filter (type,
    curve, a large Cutoff knob, Resonance, Drive, Env amount, Keytrack, Vowel), Envelopes (the Amp / Filter / Mod / Pitch
    keys choose which one the graph and the faders show), and a strip below: LFO 1 and LFO 2 (the shape list also has note
-   lengths and retrigger), Unison, Sub (with its shape) and Noise, String, Voice (Glide, **Bend**: the pitch-bend range in
+   lengths, retrigger and once), Unison, Sub (with its shape) and Noise, String, Voice (Glide, **Bend**: the pitch-bend range in
    semitones), Arp. The small display on the right has Poly / Mono / Legato and the arpeggiator: on / off, direction, rate.
+   - **Moving a knob with an LFO:** drag the violet dot beside *LFO 1* or *LFO 2* onto a knob. The knobs that can be moved
+     get a ring. For the effects, hold the dot over the **Effects** key for a moment. The small dial that appears beside
+     the knob sets how much: drag it up or down, right-click it to remove the connection.
+   - **Drawing an LFO:** click its display. Click to add a point, drag to move it, double-click to remove it; the small
+     dots bend the line. Points stop at the **Grid** (hold **Shift** to place them anywhere). Six shapes to start from, Undo
+     and Redo. **Once** plays the shape one time per note.
 3. **Mod:** LFO 1 and LFO 2 with large knobs, Sync and Retrigger, the Mod envelope, and 12 connections: source → target
    with an amount from −100 to +100 %.
 4. **Effects:** the display shows the graph of the chosen effect and below it all ten in the order of the sound. A click
@@ -105,7 +114,8 @@ display and the page keys; the macros and the output are always at the bottom.
 5. **Macros:** below each knob are its name (double-click to rename), what it moves, and its value.
 
 **User presets** are saved as JSON files in `%APPDATA%\Vonar\Presets` (on Linux `~/.config/Vonar/Presets`). You can
-copy them between computers; afterwards choose *Look for new files* in the preset list.
+copy them between computers; afterwards choose *Look for new files* in the preset list. The favourites are kept in
+`%APPDATA%\Vonar\Favourites.txt`, so they stay after an update.
 
 **MIDI controllers:** pitch bend (set the range with the **Bend** knob on the Synth page, 0–24 semitones, default 2), sustain
 pedal (CC64, also works with the arpeggiator), Mod Wheel and Aftertouch (as modulation sources), and
@@ -123,7 +133,7 @@ then alphabetically; pick a style (e.g. "Industrial", "House", "Cinematic", "Lo-
   slopes and stability of every filter type at maximum resonance and drive, envelope times, the 16-voice limit,
   Mono/Legato, arpeggiator patterns and timing, every distortion type, the effects rack (order, EQ, filter,
   compressor, reverb tone), Pump, Delay, reverb decay, Squash, limiter ceiling, macros and the modulation matrix,
-  random-parameter fuzzing (no NaN/Inf), worst-case performance, saving/loading session state, saving and loading
+  drawn LFO shapes, connections made by dragging, favourites, random-parameter fuzzing (no NaN/Inf), worst-case performance, saving/loading session state, saving and loading
   user presets, migration of older presets and projects, and validity of every factory preset,
 - **offline render of every factory preset** (`VOLT_Render`): fails on silence, NaN/Inf, peaks above 0 dBFS, large DC,
   tails that never decay, excessive limiting or inconsistent loudness,

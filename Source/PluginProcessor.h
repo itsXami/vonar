@@ -52,13 +52,17 @@ public:
     volt::SynthEngine& getEngine() noexcept { return engine; }
 
 private:
-    // The effect order lives in the state tree (it is not automatable); push it to the engine when it changes.
+    // The effect order and the drawn LFO shapes live in the state tree (they are not automatable); push them to the engine when they change.
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier& id) override
     {
         if (id.toString() == volt::PresetManager::kFxOrderProp)
             syncFxOrder();
+        for (int l = 0; l < 2; ++l)
+            if (id.toString() == volt::PresetManager::lfoCurveProp (l))
+                syncLfoCurve (l);
     }
-    void valueTreeRedirected (juce::ValueTree&) override { syncFxOrder(); }
+    void valueTreeRedirected (juce::ValueTree&) override { syncFxOrder(); syncLfoCurve (0); syncLfoCurve (1); }
+    void syncLfoCurve (int l) { engine.setLfoTable (l, volt::PresetManager::getLfoCurve (apvts, l).table()); }
     void syncFxOrder() { engine.setFxOrder (volt::PresetManager::getFxOrder (apvts)); }
 
     std::unique_ptr<volt::PresetManager> presetManager;

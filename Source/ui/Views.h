@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Theme.h"
+#include "LfoEditor.h"
 #include "../dsp/Wavetables.h"
 #include "../Params.h"
 #include "../dsp/Formants.h"
@@ -10,7 +11,7 @@
 namespace volt::ui
 {
 // The contents of the displays. The dark glass itself is part of the plate.
-// Shows the selected wavetable: a few faint neighbouring frames for depth and the current frame in the accent colour.
+// The chosen frame of the wavetable, as one flat line.
 class WavetableView final : public juce::Component
 {
 public:
@@ -44,62 +45,32 @@ public:
     {
         const auto r = getLocalBounds().toFloat();
 
-        // The table as a surface: frames drawn back to front, each one hiding what lies behind it.
+        // One cycle of the frame that Position has chosen, flat.
         const auto& wt = WavetableBank::get()[juce::jmax (0, lastTable)];
-        const float pad = 2.0f;
-        const float depthX = r.getWidth() * 0.24f, depthY = r.getHeight() * 0.42f;
-        const float plotW = r.getWidth() - 2.0f * pad - depthX;
-        const float amp = (r.getHeight() - 2.0f * pad - depthY) * 0.5f;
+        const auto area = r.withTrimmedTop (28.0f).withTrimmedBottom (12.0f);
         const auto colour = lastOn ? colours::osc : colours::dim;
-        const int frames = 20, pts = 110;
-        const juce::Colour glass { 0xff0d1011 };
-
-        auto frame = [&] (float d, bool current) {
-            const float x0 = r.getX() + pad + d * depthX;
-            const float yc = r.getBottom() - pad - amp - d * depthY;
-            juce::Path line;
-            for (int i = 0; i <= pts; ++i)
-            {
-                const float ph = (float) i / (float) pts;
-                const float v = wt.read (0, d * (float) (kWtFrames - 1), juce::jmin (ph, 0.9999f));
-                const float x = x0 + ph * plotW, y = yc - v * amp * 0.9f;
-                if (i == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
-            }
-            juce::Path body (line);
-            body.lineTo (x0 + plotW, yc + amp + 2.0f);
-            body.lineTo (x0, yc + amp + 2.0f);
-            body.closeSubPath();
-            g.setColour (glass);
-            g.fillPath (body);
-            if (current)
-            {
-                g.setColour (colour);
-                g.strokePath (line, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            }
-            else
-            {
-                const bool behind = d > lastPos;
-                g.setColour (glass.interpolatedWith (colour, 0.22f + 0.36f * (1.0f - d) * (behind ? 0.7f : 1.0f)));
-                g.strokePath (line, juce::PathStrokeType (1.0f));
-            }
-        };
-
-        bool drawn = false;
-        for (int k = frames - 1; k >= 0; --k)
+        const int pts = 220;
+        juce::Path line;
+        for (int i = 0; i <= pts; ++i)
         {
-            const float d = (float) k / (float) (frames - 1);
-            if (! drawn && d <= lastPos)
-            {
-                frame (lastPos, true);
-                drawn = true;
-                if (std::abs (d - lastPos) < 0.5f / (float) (frames - 1))
-                    continue;
-            }
-            frame (d, false);
+            const float ph = (float) i / (float) pts;
+            const float v = juce::jlimit (-1.1f, 1.1f, wt.read (0, lastPos * (float) (kWtFrames - 1), juce::jmin (ph, 0.9999f)));
+            const float x = area.getX() + ph * area.getWidth(), y = area.getCentreY() - v * area.getHeight() * 0.46f;
+            if (i == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
         }
+        g.setColour (colours::track);
+        g.fillRect (area.getX(), area.getCentreY() - 0.5f, area.getWidth(), 1.0f);
+        juce::Path body (line);
+        body.lineTo (area.getRight(), area.getCentreY());
+        body.lineTo (area.getX(), area.getCentreY());
+        body.closeSubPath();
+        g.setColour (colour.withAlpha (0.13f));
+        g.fillPath (body);
+        g.setColour (colour);
+        g.strokePath (line, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         const auto frameText = lastString ? juce::String ("pluck") : juce::String (juce::roundToInt (lastPos * (float) (kWtFrames - 1)) + 1) + " / " + juce::String (kWtFrames);
-        text (g, frameText, r.withTop (r.getBottom() - 15), colours::dim, juce::Justification::centredRight, 12.0f);
+        text (g, frameText, r.withHeight (20.0f).translated (0.0f, -1.0f), colours::dim, juce::Justification::centredRight, 12.0f);
     }
 
 private:
@@ -381,33 +352,43 @@ private:
     float last[4] { -1.0f, -1.0f, -1.0f, -1.0f };
 };
 
-// Two cycles of the selected LFO shape.
-class LfoView final : public juce::Component
+// The shape of an LFO: two cycles of a ready one, or one cycle of a drawn one. A click opens the drawing.
+class LfoView final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    LfoView (juce::AudioProcessorValueTreeState& s, int lfo)
-        : shape (s.getRawParameterValue (spec (Lfo1_Shape + lfo * kLfoParamCount).id)),
-          depth (s.getRawParameterValue (spec (Lfo1_Depth + lfo * kLfoParamCount).id))
+    LfoView (juce::AudioProcessorValueTreeState& s, int l)
+        : state (s), lfo (l), shape (s.getRawParameterValue (spec (Lfo1_Shape + l * kLfoParamCount).id)),
+          depth (s.getRawParameterValue (spec (Lfo1_Depth + l * kLfoParamCount).id)), drawn (s.getRawParameterValue (spec (Lfo1_Drawn + l).id))
     {
-        setInterceptsMouseClicks (false, false);
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        setTitle ("Draw LFO " + juce::String (l + 1));
+        setTooltip ("Click to draw the shape of LFO " + juce::String (l + 1));
     }
+    std::function<void()> onPress;
+    void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onPress) onPress(); }
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
 
     void refresh()
     {
-        const int sh = juce::roundToInt (shape->load());
+        const int sh = drawn->load() >= 0.5f ? -2 : juce::roundToInt (shape->load());
         const float d = depth->load();
-        if (sh != lastShape || std::abs (d - lastDepth) > 1.0e-4f)
-        {
-            lastShape = sh;
-            lastDepth = d;
-            repaint();
-        }
+        const auto c = sh == -2 ? state.state.getProperty (PresetManager::lfoCurveProp (lfo)).toString() : juce::String();
+        if (sh == lastShape && std::abs (d - lastDepth) <= 1.0e-4f && c == lastCurve) return;
+        lastShape = sh;
+        lastDepth = d;
+        if (c != lastCurve || sh == -2) curve = PresetManager::getLfoCurve (state, lfo);
+        lastCurve = c;
+        repaint();
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto r = getLocalBounds().toFloat();
         const auto area = r.reduced (0.0f, 1.0f);
+        const auto colour = isMouseOver() ? colours::mod.brighter (0.35f) : colours::mod;
+        const float size = 0.25f + 0.75f * juce::jlimit (0.0f, 1.0f, lastDepth);
+        if (lastShape == -2) { drawCurve (g, curve, area.withSizeKeepingCentre (area.getWidth(), area.getHeight() * size), colour, 1.8f, 0.14f); return; }
         static const float steps[8] = { 0.3f, -0.7f, 0.9f, -0.2f, 0.55f, -0.95f, 0.1f, 0.75f };
         auto valueAt = [&] (float t) {
             const float ph = t - std::floor (t);
@@ -422,23 +403,27 @@ public:
         };
         juce::Path p;
         const int pts = 160;
-        const float amp = area.getHeight() * 0.5f * (0.25f + 0.75f * juce::jlimit (0.0f, 1.0f, lastDepth));
         for (int i = 0; i <= pts; ++i)
         {
             const float t = 2.0f * (float) i / (float) pts;
             const float x = area.getX() + area.getWidth() * (float) i / (float) pts;
-            const float y = area.getCentreY() - amp * valueAt (juce::jmin (t, 1.9999f));
+            const float y = area.getCentreY() - area.getHeight() * 0.5f * size * valueAt (juce::jmin (t, 1.9999f));
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
-        g.setColour (colours::mod);
+        g.setColour (colour);
         g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
     }
 
 private:
+    juce::AudioProcessorValueTreeState& state;
+    int lfo;
     std::atomic<float>* shape;
     std::atomic<float>* depth;
+    std::atomic<float>* drawn;
     int lastShape = -1;
     float lastDepth = -1.0f;
+    juce::String lastCurve;
+    LfoCurve curve;
 };
 
 // Stereo output peak meter with a short peak hold.

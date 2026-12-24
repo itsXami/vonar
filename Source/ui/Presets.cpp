@@ -12,7 +12,7 @@ std::vector<int> PresetFilter::apply (const PresetManager& presets, bool ignoreC
     for (size_t i = 0; i < all.size(); ++i)
     {
         const auto& p = all[i];
-        if (! ignoreCategory && ((category.isNotEmpty() && p.category != category) || (mine && p.isFactory))) continue;
+        if (! ignoreCategory && ((category.isNotEmpty() && p.category != category) || (mine && p.isFactory) || (favourites && ! presets.isFavourite (p)))) continue;
         if (tag.isNotEmpty() && ! p.tags.contains (tag)) continue;
         if (mood.isNotEmpty() && p.mood != mood) continue;
         if (q.isNotEmpty() && ! (p.name + " " + p.tags.joinIntoString (" ") + " " + p.description + " " + p.category + " " + p.mood).toLowerCase().contains (q)) continue;
@@ -39,7 +39,9 @@ void PresetName::refresh()
         const auto& p = presets.getPresets()[(size_t) i];
         d = p.category + (p.mood.isNotEmpty() ? "   " + p.mood.toLowerCase() : juce::String());
     }
-    if (n == name && d == details) return;
+    const bool star = i >= 0 && presets.isFavourite (presets.getPresets()[(size_t) i]);
+    if (n == name && d == details && star == marked) return;
+    marked = star;
     name = n;
     details = d;
     const auto about = i >= 0 ? presets.getPresets()[(size_t) i].description : juce::String();
@@ -58,14 +60,30 @@ void PresetName::step (int delta)
     refresh();
 }
 
+juce::String PresetName::getTooltip()
+{
+    if (overStar) return marked ? "Remove from the favourites" : "Add to the favourites";
+    return juce::SettableTooltipClient::getTooltip();
+}
+
+void PresetName::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu()) return;
+    const int i = presets.getCurrentIndex();
+    if (e.x < kStar && i >= 0) { presets.getFavourites().toggle (presets.getPresets()[(size_t) i].name); refresh(); }
+    else if (onPress) onPress();
+}
+
 void PresetName::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (16, 0);
-    chevron (g, { r.getRight() - 5, r.getCentreY() + 1 }, isMouseOver() ? colours::text : colours::dim);
+    if (presets.getCurrentIndex() >= 0) star (g, { 25, r.getCentreY() }, 7.5f, marked, overStar ? colours::text : colours::dim);
+    r.removeFromLeft (26);
+    chevron (g, { r.getRight() - 5, r.getCentreY() + 1 }, isMouseOver() && ! overStar ? colours::text : colours::dim);
     r.removeFromRight (24);
     const float w = textWidth (details, 14.5f) + 4;
     text (g, details, r.removeFromRight (w), colours::dim, J::centredRight, 14.5f);
-    text (g, name, r, isMouseOver() ? juce::Colours::white : colours::text, J::centredLeft, 20, true);
+    text (g, name, r, isMouseOver() && ! overStar ? juce::Colours::white : colours::text, J::centredLeft, 20, true);
 }
 
 // ---------------------------------------------------------------------------------------------- list
@@ -120,18 +138,23 @@ Browser::Browser (PresetManager& p, PresetFilter& f) : presets (p), filter (f)
     rescan.onPress = [this] { presets.rescan(); };
     addAndMakeVisible (rescan);
 
-    categories.setBounds (16, 58, 180, Categories::kRow * (PresetManager::categories().size() + 2));
+    categories.setBounds (16, 58, 180, Categories::kRow * (PresetManager::categories().size() + 3));
     addAndMakeVisible (categories);
     viewport.setViewedComponent (&grid, false);
     viewport.setScrollBarsShown (true, false);
     viewport.setBounds (212, 58, getWidth() - 212 - 8, getHeight() - 58 - 44);
     addAndMakeVisible (viewport);
     presets.addChangeListener (this);
+    presets.getFavourites().addChangeListener (this);
     rebuild();
     refresh();
 }
 
-Browser::~Browser() { presets.removeChangeListener (this); }
+Browser::~Browser()
+{
+    presets.removeChangeListener (this);
+    presets.getFavourites().removeChangeListener (this);
+}
 
 void Browser::mouseDown (const juce::MouseEvent& e)
 {
@@ -142,23 +165,27 @@ void Browser::mouseDown (const juce::MouseEvent& e)
 
 void Browser::rebuild()
 {
-    grid.list = filter.apply (presets);
+    const auto before = std::exchange (grid.list, filter.apply (presets));
     grid.hover = -1;
     const auto names = PresetManager::categories();
-    categories.counts.assign ((size_t) names.size() + 2, 0);
+    categories.counts.assign ((size_t) names.size() + 3, 0);
     for (int i : filter.apply (presets, true))
     {
         const auto& p = presets.getPresets()[(size_t) i];
-        ++categories.counts[0];
-        if (const int c = names.indexOf (p.category); c >= 0) ++categories.counts[(size_t) c + 1];
+        if (presets.isFavourite (p)) ++categories.counts[0];
+        ++categories.counts[1];
+        if (const int c = names.indexOf (p.category); c >= 0) ++categories.counts[(size_t) c + 2];
         if (! p.isFactory) ++categories.counts.back();
     }
     for (size_t i = 0; i < moods.size(); ++i) moods[i]->setOn (i == 0 ? filter.mood.isEmpty() : filter.mood == PresetManager::moods()[(int) i - 1]);
     tag.setLabel (filter.tag.isEmpty() ? juce::String ("All tags") : filter.tag);
     const int rows = ((int) grid.list.size() + Grid::kColumns - 1) / Grid::kColumns;
     grid.setSize (viewport.getWidth() - 12, std::max (viewport.getHeight(), rows * Grid::kRow));
-    viewport.setViewPosition (0, 0);
-    current = -2;
+    if (before != grid.list && ! filter.favourites)
+    {
+        viewport.setViewPosition (0, 0);
+        current = -2;
+    }
     refresh();
     repaint();
 }
@@ -200,8 +227,11 @@ void Browser::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r.reduced (0.5f), 5, 1);
     const int shown = grid.hover >= 0 ? grid.hover : current;
     const juce::Rectangle<float> foot (222, r.getBottom() - 38, r.getWidth() - 240, 26);
-    if (grid.list.empty()) text (g, "Nothing matches. Try another mood, tag or word.", { 222, 70, 600, 26 }, colours::dim, J::centredLeft, 15);
-    if (shown >= 0 && shown < (int) presets.getPresets().size())
+    if (grid.list.empty()) text (g, filter.favourites && categories.counts[0] == 0 && filter.mood.isEmpty() && filter.tag.isEmpty() && filter.query.isEmpty()
+                                        ? "No favourites yet. Click the star beside a sound to add it." : "Nothing matches. Try another mood, tag or word.", { 222, 70, 600, 26 }, colours::dim, J::centredLeft, 15);
+    if (grid.overStar || (filter.favourites && grid.hover < 0 && ! grid.list.empty()))
+        text (g, "Click a star to add or remove a sound. Your favourites stay after an update.", foot, colours::dim, J::centredLeft, 14);
+    else if (shown >= 0 && shown < (int) presets.getPresets().size())
         text (g, presets.getPresets()[(size_t) shown].description, foot, colours::dim, J::centredLeft, 14);
 }
 
@@ -209,18 +239,20 @@ void Browser::Categories::paint (juce::Graphics& g)
 {
     auto names = PresetManager::categories();
     names.insert (0, "All sounds");
+    names.insert (0, "Favourites");
     names.add ("My presets");
     for (int i = 0; i < names.size(); ++i)
     {
         const juce::Rectangle<float> r (0, (float) (i * kRow), (float) getWidth(), (float) kRow - 1);
-        const bool on = i == 0 ? owner.filter.category.isEmpty() && ! owner.filter.mine : i == names.size() - 1 ? owner.filter.mine : owner.filter.category == names[i];
+        const bool on = i == 0 ? owner.filter.favourites : i == 1 ? owner.filter.category.isEmpty() && ! owner.filter.mine && ! owner.filter.favourites : i == names.size() - 1 ? owner.filter.mine : owner.filter.category == names[i];
         if (on || i == hover)
         {
             g.setColour (on ? colours::raised : colours::button);
             g.fillRoundedRectangle (r, 3);
         }
         const int n = i < (int) counts.size() ? counts[(size_t) i] : 0;
-        text (g, names[i], r.reduced (10, 0), n == 0 && ! on ? colours::faint : colours::text, J::centredLeft, 14.5f, on);
+        if (i == 0) star (g, { 15, r.getCentreY() }, 6, true);
+        text (g, names[i], r.withTrimmedLeft (i == 0 ? 28.0f : 10.0f), n == 0 && ! on ? colours::faint : colours::text, J::centredLeft, 14.5f, on);
         text (g, juce::String (n), r.reduced (10, 0), colours::dim, J::centredRight, 13);
     }
 }
@@ -229,9 +261,11 @@ void Browser::Categories::mouseDown (const juce::MouseEvent& e)
 {
     const auto names = PresetManager::categories();
     const int i = e.y / kRow;
-    if (i < 0 || i > names.size() + 1) return;
-    owner.filter.mine = i == names.size() + 1;
-    owner.filter.category = i == 0 || owner.filter.mine ? juce::String() : names[i - 1];
+    if (i < 0 || i > names.size() + 2) return;
+    owner.filter.favourites = i == 0;
+    owner.filter.mine = i == names.size() + 2;
+    owner.filter.category = i <= 1 || owner.filter.mine ? juce::String() : names[i - 2];
+    owner.viewport.setViewPosition (0, 0);
     juce::Component::unfocusAllComponents();
     owner.rebuild();
 }
@@ -259,7 +293,8 @@ void Browser::Grid::paint (juce::Graphics& g)
                 g.setColour (on ? colours::ink : colours::button);
                 g.fillRoundedRectangle (r, 3);
             }
-            auto t = r.reduced (10, 0);
+            star (g, { r.getX() + 14, r.getCentreY() }, 6, owner.presets.isFavourite (p), over && overStar ? (on ? juce::Colour (0xff4a4e4e) : colours::text) : on ? juce::Colour (0xff9a9e9c) : over ? colours::dim : colours::edge);
+            auto t = r.withTrimmedLeft (28).withTrimmedRight (10);
             if (owner.filter.category.isEmpty())
                 text (g, p.category, t.removeFromRight (textWidth (p.category, 12) + 6), on ? juce::Colour (0xff4a4e4e) : colours::faint, J::centredRight, 12);
             text (g, p.name, t, on ? juce::Colour (0xff0c0d0e) : colours::text, J::centredLeft, 14.5f, on);
@@ -271,13 +306,28 @@ void Browser::Grid::mouseDown (const juce::MouseEvent& e)
     juce::Component::unfocusAllComponents();
     if (const int i = cellAt (e.getPosition()); i >= 0 && ! e.mods.isPopupMenu())
     {
+        if (isStar (e.getPosition())) { owner.presets.getFavourites().toggle (owner.presets.getPresets()[(size_t) i].name); return; }
         owner.presets.loadPreset (i);
         owner.refresh();
     }
 }
 
-void Browser::Grid::mouseMove (const juce::MouseEvent& e) { if (const int i = cellAt (e.getPosition()); i != hover) { hover = i; owner.repaint(); } }
-void Browser::Grid::mouseExit (const juce::MouseEvent&) { hover = -1; owner.repaint(); }
+bool Browser::Grid::isStar (juce::Point<int> p) const
+{
+    return cellAt (p) >= 0 && p.x - p.x * kColumns / std::max (1, getWidth()) * getWidth() / kColumns < kStar;
+}
+
+void Browser::Grid::mouseMove (const juce::MouseEvent& e)
+{
+    const int i = cellAt (e.getPosition());
+    const bool s = isStar (e.getPosition());
+    if (i == hover && s == overStar) return;
+    hover = i;
+    overStar = s;
+    owner.repaint();
+}
+
+void Browser::Grid::mouseExit (const juce::MouseEvent&) { hover = -1; overStar = false; owner.repaint(); }
 
 // ---------------------------------------------------------------------------------------------- sheets
 Sheet::Sheet (const juce::String& t, int w, int h) : title (t)

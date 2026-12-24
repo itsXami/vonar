@@ -47,6 +47,14 @@ void arrow (juce::Graphics& g, juce::Point<float> c, bool right, juce::Colour co
 }
 
 // The word mark drawn from strokes; the O is a knob with an amber pointer.
+void star (juce::Graphics& g, juce::Point<float> c, float r, bool on, juce::Colour outline)
+{
+    juce::Path p;
+    p.addStar (c, 5, r * 0.46f, r);
+    g.setColour (on ? colours::macro : outline);
+    if (on) g.fillPath (p); else g.strokePath (p, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+}
+
 void drawLogo (juce::Graphics& g, juce::Point<float> at, float height, juce::Colour c, juce::Colour pointer)
 {
     const juce::Graphics::ScopedSaveState state (g);

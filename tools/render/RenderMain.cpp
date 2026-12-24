@@ -549,7 +549,8 @@ int snapshot (const juce::File& out, float scale, int tab)
     proc.prepareToPlay (48000.0, 512);
     // Optional state for documentation shots: VOLT_SNAP_PRESET=name, VOLT_SNAP_SET="param_id=value;...",
     // VOLT_SNAP_ORDER="reverb,delay,..." (effect order), VOLT_SNAP_SHOW=effect id (chooses it on the effects page),
-    // VOLT_SNAP_OPEN=browser|save|about, VOLT_SNAP_ENV=0..3 (envelope shown on the synth page).
+    // VOLT_SNAP_CURVE=drawn shape of LFO 1, VOLT_SNAP_DRAG=x,y (LFO 1 being dragged), VOLT_SNAP_NOTE=note that sounds,
+    // VOLT_SNAP_OPEN=browser|save|about|lfo, VOLT_SNAP_ENV=0..3 (envelope shown on the synth page).
     const auto env = [] (const char* k) { const char* v = std::getenv (k); return juce::String (v != nullptr ? v : ""); };
     if (env ("VOLT_SNAP_PRESET").isNotEmpty())
         proc.getPresetManager().loadPresetByName (env ("VOLT_SNAP_PRESET"));
@@ -558,6 +559,18 @@ int snapshot (const juce::File& out, float scale, int tab)
             p->setValueNotifyingHost (p->convertTo0to1 (kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
     if (env ("VOLT_SNAP_ORDER").isNotEmpty())
         volt::PresetManager::setFxOrder (proc.apvts, volt::fx::orderFromString (env ("VOLT_SNAP_ORDER")));
+    if (volt::LfoCurve c; volt::LfoCurve::fromString (env ("VOLT_SNAP_CURVE"), c))
+        volt::PresetManager::setLfoCurve (proc.apvts, 0, c);
+    if (env ("VOLT_SNAP_NOTE").isNotEmpty())
+    {
+        juce::AudioBuffer<float> audio (2, 512);
+        for (int i = 0; i < 20; ++i)
+        {
+            juce::MidiBuffer midi;
+            if (i == 0) midi.addEvent (juce::MidiMessage::noteOn (1, env ("VOLT_SNAP_NOTE").getIntValue(), 0.8f), 0);
+            proc.processBlock (audio, midi);
+        }
+    }
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
     if (auto* ve = dynamic_cast<VoltAudioProcessorEditor*> (ed.get()))
     {
@@ -566,6 +579,9 @@ int snapshot (const juce::File& out, float scale, int tab)
         if (const auto o = env ("VOLT_SNAP_OPEN"); o == "browser") ve->getPanel().showBrowser (true);
         else if (o == "save") ve->getPanel().showSave();
         else if (o == "about") ve->getPanel().showAbout();
+        else if (o == "lfo") ve->getPanel().showLfo (0);
+        if (const auto at = juce::StringArray::fromTokens (env ("VOLT_SNAP_DRAG"), ",", ""); at.size() == 2)
+            ve->getPanel().dragLfo (0, { at[0].getFloatValue(), at[1].getFloatValue() });
         ve->getPanel().refresh();
         if (auto* rack = ve->getPanel().getFxRack(); rack != nullptr && env ("VOLT_SNAP_SHOW").isNotEmpty())
             rack->select (volt::fx::ids().indexOf (env ("VOLT_SNAP_SHOW")));
@@ -673,6 +689,8 @@ int live (int seconds)
             auto& panel = editor->getPanel();
             const auto state = "preset " + proc.getPresetManager().getCurrentPresetName() + ", page " + juce::String (panel.getTab())
                              + ", effect " + juce::String (panel.getFxRack()->getSelected()) + ", order " + volt::fx::orderToString (panel.getFxRack()->order())
+                             + ", drawing " + juce::String (panel.getLfoEditor() != nullptr ? panel.getLfoEditor()->getLfo() + 1 : 0)
+                             + " " + volt::PresetManager::getLfoCurve (proc.apvts, 0).toString()
                              + ", list " + juce::String (panel.getBrowser() != nullptr ? panel.getBrowser()->numShown() : -1)
                              + ", size " + juce::String (juce::roundToInt (panel.shownScale * 100.0));
             if (changed > 0) std::cout << text << (changed > 1 ? "  (+" + juce::String (changed - 1) + ")" : juce::String()) << std::endl;
