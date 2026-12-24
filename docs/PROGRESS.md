@@ -464,3 +464,6 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
   Przy publikacji CI sprawdza też, czy tag zgadza się z numerem wersji.
 - Kolejność do końca: test użytkownika w FL Studio → jego zgoda → scalenie do `main` → użytkownik publikuje Release `v1.1.0` → CI dołącza
   instalator i ZIP → strona `xami-sound.pages.dev`: nowa wersja i suma SHA-256.
+- Sprawdzone: CI na Linuksie i Windows zielone (przebieg 51605278687, instalator 17775839571, ważny do 2027-01-23); test aktualizacji
+  z 1.0.0 i odinstalowania przeszedł; nagrania 328 presetów identyczne z 1.0.0; obciążenie procesora na 49 presetach bez zmian.
+- 🟡 Czeka na użytkownika: test w FL Studio.
