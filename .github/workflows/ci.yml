@@ -136,6 +136,38 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Version 1.0.0 is installed first, so this is the update most users make. Their presets must survive all of it.
+      - name: Test the installer (update from 1.0.0, uninstall)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Run($exe) {
+            $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "$exe ended with $($p.ExitCode)" }
+          }
+          function Hashes($dir) { Get-ChildItem $dir -Recurse -File | ForEach-Object { "$($_.FullName.Substring($dir.Length)) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object }
+          $v = (Select-String -Path CMakeLists.txt -Pattern 'project\(VOLT VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $vst = "$env:CommonProgramFiles\VST3\Vonar.vst3"
+          $mine = "$env:APPDATA\Vonar\Presets\Mine.json"
+          gh release download v1.0.0 --repo "${{ github.repository }}" --pattern '*Setup.exe' --dir old
+          Run (Get-Item old\*.exe).FullName
+          if (-not (Test-Path $vst)) { throw '1.0.0 was not installed' }
+          New-Item -ItemType Directory -Force (Split-Path $mine) | Out-Null
+          Set-Content $mine '{}'
+          Run (Get-Item "installer\Output\Vonar-$v-Setup.exe").FullName
+          $new = Hashes (Resolve-Path dist\Vonar.vst3).Path; $got = Hashes $vst
+          if (Compare-Object $new $got) { throw "the installed plugin differs from the built one: $got" }
+          $entry = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -like 'Vonar*' })
+          if ($entry.Count -ne 1 -or $entry[0].DisplayVersion -ne $v) { throw "wrong entry in Apps: $($entry.DisplayName) $($entry.DisplayVersion)" }
+          Write-Host "Updated to $($entry[0].DisplayName), $($got.Count) files match"
+          Run $entry[0].UninstallString.Trim('"')
+          for ($i = 0; $i -lt 40 -and (Test-Path $vst); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $vst) { throw 'the plugin is still there after uninstalling' }
+          if (-not (Test-Path $mine)) { throw 'the user preset is gone' }
+          Write-Host 'Uninstalled; the user preset is still there'
+
       # Only when a release is published: attach the installer and a ZIP of the plugin to it.
       - name: Attach files to the release
         if: github.event_name == 'release'
@@ -144,5 +176,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Select-String -Path CMakeLists.txt -Pattern 'project\(VOLT VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          if ("${{ github.event.release.tag_name }}" -ne "v$v") { throw "The tag ${{ github.event.release.tag_name }} does not match version $v" }
           Compress-Archive -Path dist\* -DestinationPath "Vonar-$v-Windows-x64.zip"
           gh release upload "${{ github.event.release.tag_name }}" (Get-Item installer\Output\*.exe).FullName "Vonar-$v-Windows-x64.zip" --clobber --repo "${{ github.repository }}"

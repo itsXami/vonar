@@ -457,3 +457,10 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
 - 🟡 Do sprawdzenia przez użytkownika: nowe funkcje w FL Studio. Potem wydanie 1.1.0 (numer wersji, opis, instalator).
 - W zapasie na 1.2 (decyzja użytkownika): „Vary”, czyli osiem wersji z jednego presetu, i Undo całego dźwięku.
 - Niewybrane na razie: akordy, pasujące nuty, nowe presety.
+
+## Wydanie 1.1.0 (2026-12-24, przygotowane, nieopublikowane)
+- Wersja **1.1.0** (`CMakeLists.txt`; okno „O programie” i nazwa instalatora biorą ją stamtąd). Opis: `docs/releases/v1.1.0.md`.
+- CI na Windows instaluje 1.0.0, aktualizuje do nowej wersji, porównuje pliki, odinstalowuje i sprawdza, że preset użytkownika został.
+  Przy publikacji CI sprawdza też, czy tag zgadza się z numerem wersji.
+- Kolejność do końca: test użytkownika w FL Studio → jego zgoda → scalenie do `main` → użytkownik publikuje Release `v1.1.0` → CI dołącza
+  instalator i ZIP → strona `xami-sound.pages.dev`: nowa wersja i suma SHA-256.

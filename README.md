@@ -89,8 +89,9 @@ macros. A **yellow dot beside a name** means a macro moves that knob.
 display and the page keys; the macros and the output are always at the bottom.
 1. **Presets:** click the preset display to open the list: categories on the left, search (name, tags, description, mood),
    moods (Soft, Medium, Sad, Dark, Aggressive) and tags at the top. A click loads a preset and leaves the list open.
-   A click on a **star** adds a sound to the Favourites, at the top of the list. The `<` `>` keys go to the previous / next preset of the chosen list. **Save** stores a user preset. The small
-   **100 %** beside the logo changes the size of the window (you can also drag the corner).
+   A click on a **star** adds a sound to the Favourites, at the top of the list. The `<` `>` keys go to the previous /
+   next preset of the chosen list. **Save** stores a user preset. The small **100 %** beside the logo changes the size of
+   the window (you can also drag the corner).
 2. **Synth:** Osc A and Osc B (wavetable, the current shape drawn as one line, a large Position knob, Warp – click its name to
    choose the mode –, Level, Pan, Unison, Octave, Semi, Fine, and the **String** key for a plucked string), Filter (type,
    curve, a large Cutoff knob, Resonance, Drive, Env amount, Keytrack, Vowel), Envelopes (the Amp / Filter / Mod / Pitch
@@ -129,6 +130,7 @@ then alphabetically; pick a style (e.g. "Industrial", "House", "Cinematic", "Lo-
 
 **Checked automatically in CI (GitHub Actions, on every push):**
 - builds on **Linux** (VST3, Standalone, tests, renderer) and **Windows x64** (VST3, MSVC, installer),
+- the **installer**, run on Windows: updating version 1.0.0, keeping the user's presets, and uninstalling,
 - **DSP and plugin unit tests** (`tests/`): wavetable mipmap bandwidth, aliasing of high notes (< −50 dB),
   slopes and stability of every filter type at maximum resonance and drive, envelope times, the 16-voice limit,
   Mono/Legato, arpeggiator patterns and timing, every distortion type, the effects rack (order, EQ, filter,
