@@ -1,6 +1,6 @@
 import numpy as np, math
 from PIL import Image,ImageDraw,ImageFont
-V='/home/user/itsxami/vonar'; SC=1.5; SS=2; K=SC*SS
+import os; V=os.path.abspath(os.path.join(os.path.dirname(__file__),'../../..')); SC=1.5; SS=2; K=SC*SS
 C=dict(text=(232,236,232),dim=(140,148,146),faint=(92,100,99),track=(44,50,50),sheet=(22,24,25),edge=(52,57,58),button=(38,42,43),raised=(50,55,56),well=(13,15,16),osc=(74,214,190),filter=(255,150,70),env=(140,214,96),mod=(170,150,255),macro=(246,196,72),soft=(150,150,144))
 class M:
     def __init__(s,page): s.base=Image.open(f'{V}/docs/ui-{page}.png').convert('RGB'); s.new()

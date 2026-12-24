@@ -82,13 +82,13 @@ Ten plik wystarcza, żeby nowa sesja mogła kontynuować pracę.
   czeka na użytkownika.
 
 ## Przegląd presetów z użytkownikiem (w toku)
-- Strona odsłuchu 121 presetów fabrycznych: https://claude.ai/artifact/GSXfynmqsquptfcDrNtqAL (kolekcja `ratings`,
+- Strona odsłuchu 121 presetów fabrycznych: (private page) (kolekcja `ratings`,
   dokument `pNNN` = indeks presetu). Wynik: 77 zostaw, 10 popraw, 34 usuń. Uwagi: Long Glide 808 „nic nie słychać”,
   Tom Drop 808 „za cicho”. Użytkownik zauważył, że pady brzmią podobnie (jeden przepis w generatorze).
 - Druga partia: 100 kandydatów (20 gitar, 20 pianin/klawiszy, 25 leadów, 10 basów, 8 padów, 7 arpów, 5 brass, 5 FX)
   w `tools/presets/candidates/` (generator `tools/presets/generate_candidates.py`, trymy `candidate_trims.json`),
   render `VOLT_Render --dir tools/presets/candidates` → 100/100 przechodzi. Strona wyboru:
-  https://claude.ai/artifact/4zcEKaiVxnxW9hdwkG4Tis (kolekcja `ratings`, `pNNN` = numer pliku kandydata 001–100).
+  (private page) (kolekcja `ratings`, `pNNN` = numer pliku kandydata 001–100).
 - ZROBIONE: biblioteka złożona z obu partii wg `tools/presets/selection.json` (werdykty z obu stron) przez
   `tools/presets/build_library.py`: Init + 135 (pierwsza partia bez 34 „Usuń”, kandydaci bez 51 odrzuconych;
   presety „Popraw” – 10 + 4 – zostały w obecnej formie na prośbę użytkownika „nie poprawiaj żadnych na razie”).
@@ -142,7 +142,7 @@ etapie commit + push, aktualizacja tego pliku i krótki raport dla użytkownika 
   „Spektrum” (kolor na sekcję jak dziś, ale dojrzalej; jeden duży wykres obwiedni z przełącznikiem, mini-LFO;
   nic nie zmienia zakładki), `volt-ui-3.svg` „Żarnik” (duży ekran kontekstowy u góry, pulpit pokręteł bez ramek,
   ciepła czerń i pomarańcz). Generator: `python3 tools/ui/mockups.py [--html plik.html]`.
-- Strona porównania dla użytkownika: https://claude.ai/artifact/4PoVCLzn4xfhM6WgvS39dd (rekomendacja Claude: 1;
+- Strona porównania dla użytkownika: (private page) (rekomendacja Claude: 1;
   bezpieczniejsza alternatywa: 2). Użytkownik może też łączyć (np. układ z 1, kolory z 2).
 - **Wybór użytkownika (2026-11-12): makieta 2** (kolor na sekcję, wszystko na jednym ekranie), z uwagą
   „to nadal wygląda AI” – szkic był za prosty (zaokrąglone karty z ramką, pastelowe kolory, gołe pierścienie
@@ -189,7 +189,7 @@ etapie commit + push, aktualizacja tego pliku i krótki raport dla użytkownika 
   testy `tests/ExpressionTests.cpp`. Lokalnie: build OK, testy 52 grupy / 0 błędów, render 136/136 bez zmian
   (0,0 LU różnicy względem stanu sprzed etapu C).
 - Presety: 14 nowych wersji w `tools/presets/generate_fixes.py` → `tools/presets/fixes/`, render 14/14,
-  `similarity.py` 14/14 „ok”. Strona porównania stara/nowa: https://claude.ai/artifact/PSiYaBRbHaaxroPi6uSd9V
+  `similarity.py` 14/14 „ok”. Strona porównania stara/nowa: (private page)
   (baza artefaktu, kolekcja `verdicts`, dokument = nazwa pliku, pole `verdict`: `new` / `old` / `neither`, `note`).
 - Użytkownik: „dodaj wszystkie” – 14 nowych wersji w `selection.json` → `fixes_accepted`, biblioteka przebudowana.
   Render 136/136 (mediana −15,0 LUFS). Mediany odległości do najbliższego sąsiada po etapie C: Arp 1.71 (było 1.36),
@@ -251,7 +251,7 @@ etapie commit + push, aktualizacja tego pliku i krótki raport dla użytkownika 
 - Partia **Keys 1**: `tools/presets/generate_batch_keys1.py` → `tools/presets/batches/keys1/` (23 presety),
   render 23/23 (−15,0 LUFS, limiter ≤ 2,5 dB), `similarity.py` 23/23 „ok” (najbliżej: Dusty Upright ~ Reed Electric
   Piano 1.23, Phaser Tremolo EP ~ Honky Tonk Bar 1.31).
-- Strona odsłuchu: https://claude.ai/artifact/5h4y2WKbszZwnf4XKTw8e1 (baza artefaktu, kolekcja `keys1`, dokument =
+- Strona odsłuchu: (private page) (baza artefaktu, kolekcja `keys1`, dokument =
   nazwa pliku, pola `verdict`: "" = zostaje, `remove`, `similar` + `similarTo`, `note`).
 - DO ZROBIENIA po odsłuchu: wpisać do `selection.json` (`batches.keys1.removed`, `.similar`), dopisać obsługę partii
   w `build_library.py` (import `generate_batch_*`, kandydaci bez usuniętych), przebudować bibliotekę, render,
@@ -274,7 +274,7 @@ etapie commit + push, aktualizacja tego pliku i krótki raport dla użytkownika 
   Woodwind 17, Arp 8, FX 3. Mediany odległości do najbliższego sąsiada (cała biblioteka): Pluck 1.68,
   Woodwind 1.81, Arp 1.55, Guitar 1.47, Bell 1.45, Strings 1.45, Bass 1.39, Keys 1.35, Pad 1.34, Lead 1.27,
   Brass 1.23, FX 2.24.
-- Strona odsłuchu 142 nowych: https://claude.ai/artifact/S4h6gjhRp6NKfRxZSVyQrK (kolekcja `d300`, dokument =
+- Strona odsłuchu 142 nowych: (private page) (kolekcja `d300`, dokument =
   nazwa presetu z `_`, pola `verdict` "" / `remove` / `similar`, `similarTo`, `note`, `batch`).
 - DO ZROBIENIA po odsłuchu: nazwy z `remove` i `similar` wpisać do `selection.json` → `batches.<batch>`, przebudować
   bibliotekę (spadnie poniżej 300 – dorobić brakujące w kolejnej partii), render, similarity, commit.
@@ -301,7 +301,7 @@ etapie commit + push, aktualizacja tego pliku i krótki raport dla użytkownika 
   Liczności tagów: House 51, Hip-Hop 25, Trap 8.
 - Biblioteka: **310 presetów**, render 310/310, testy 53/0. Kategorie: Bass 41, Lead 32, Guitar 34, Pluck 30,
   Keys 51, Bell 19, Pad 45, Strings 21, Brass 11, Woodwind 10, Arp 10, FX 6.
-- Strona odsłuchu `urban1`: https://claude.ai/artifact/58GuSBQCQfgQCrfELBB3m4 (kolekcja `urban1`).
+- Strona odsłuchu `urban1`: (private page) (kolekcja `urban1`).
 - Klawiatura do grania została dodana do pluginu przez pomyłkę i usunięta: użytkownik chciał klawiatury do
   przeglądania dźwięków na stronie odsłuchu, nie w pluginie.
 
@@ -313,7 +313,7 @@ etapie commit + push, aktualizacja tego pliku i krótki raport dla użytkownika 
   energia 1–5 = 125 / 45 / 59 / 40 / 40 (40 % bardzo spokojnych), Soft 37 %, Sad 6 %.
 - `VOLT_Render --samples` zapisuje dla każdego presetu nuty C2, C3, C4, C5 (po 2,5 s) do `samples/*.flac` –
   materiał do klawiatury na stronie przeglądu.
-- Strona przeglądu: https://claude.ai/artifact/BMQsLcGGQxdgUVt3BDU7mi – każdy preset do zagrania myszą i z
+- Strona przeglądu: (private page) – każdy preset do zagrania myszą i z
   klawiatury komputera, energia, nastrój (do zmiany), propozycja usunięcia (78: najspokojniejsze z bliskim
   sąsiadem, min. 2 spokojne na kategorię zostają, chronione wzorce użytkownika), „Brzmi jak…”. Kolekcja `review`
   (dokument = numer wiersza, pola `remove`, `mood`, `like`, `note`, `name`).
@@ -339,7 +339,7 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
   Pattern Guitar zostały na życzenie użytkownika) – `selection.json` → `review_2026_11_12_removed`.
 - **Nastroje starych presetów:** `tools/presets/moods.json` (pomiar + ręczna korekta, np. czyste dzwonki FM nie są
   Aggressive, miękkie EP nie są Dark). Nowe partie mają nastrój w generatorze.
-- **Nowe partie** (strona odsłuchu z klawiaturą: https://claude.ai/artifact/N9pTkbj8dkoWF9VMLTgx6J, kolekcja
+- **Nowe partie** (strona odsłuchu z klawiaturą: (private page), kolekcja
   `review2`, wszystkie domyślnie zostają):
   - `drums1` (32): 8 kicków, 6 werbli, 5 klaśnięć (prawdziwe 2–4 uderzenia: LFO 90 Hz bramkowany Mod Env),
     7 hi-hatów, 4 shakery/tamburyn, wood block, finger snap – house i hip-hop/trap.
@@ -357,7 +357,7 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
 - **Odsłuch użytkownika (2026-11-13):** „dobrze się słucha”, „trochę za dużo sad, reszta okej”. Usunięte z partii
   hard1 na stronie: Rage Sync Screamer, Shouting Formant Lead, Siren Riser → biblioteka 339 presetów.
   Perkusja strojona pod C3 = C4 w FL Studio (FL liczy oktawy o jedną wyżej, środkowe C to C5).
-- **Biblioteka zamknięta (2026-11-13):** ostatni odsłuch całości (https://claude.ai/artifact/9tbnCmuGkTDJETBNWieChi,
+- **Biblioteka zamknięta (2026-11-13):** ostatni odsłuch całości ((private page),
   kolekcja `review3`). Usunięte: Acid Burn Bass, Bass House Wobble, Static Throat, Clockwork Arp → **335 presetów + Init**.
   Church Bell Toll – notatka użytkownika „zajebiste” (zapisane w `selection.json`). Następny etap: E – wydanie.
 
@@ -377,7 +377,7 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
   (inspiracja Vitalem, bez kopiowania) – najpierw makiety.
 
 ## Efekty jak rack (2026-11-13)
-- Makiety: https://claude.ai/artifact/2CEEDny2kbQquTsLittGkz – użytkownik wybrał wariant A (lista + panele) z
+- Makiety: (private page) – użytkownik wybrał wariant A (lista + panele) z
   przeciąganymi punktami na wykresach.
 - Silnik: 10 efektów z włącznikami i zmienną kolejnością (`fx_*_on`, `fxOrder` w stanie / `fx_order` w presecie):
   Distortion, Chorus, Phaser, Flanger (osobno, mogą grać naraz), Filter (SVF LP/HP/BP/Notch), EQ (low shelf, peak
@@ -398,7 +398,7 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
 ## Nowa nazwa: Vonar (2026-11-13)
 - „VOLT” było zajęte w audio (interfejsy Universal Audio Volt, wtyczki Lunacy Volt i Air-G Volt, syntezator
   Volt od Numerical Audio). Użytkownik wybrał **Vonar** (sprawdzone: brak znaków towarowych VONAR w USA, brak
-  produktu audio, brak firmy o tej nazwie). Logo: wariant A z makiety https://claude.ai/artifact/BKk7ExiM8YaXpNDpfZk2Fv
+  produktu audio, brak firmy o tej nazwie). Logo: wariant A z makiety (private page)
   (litery kreską, „O” = pokrętło z bursztynową wskazówką).
 - Zmienione: nazwa w hoście (`PRODUCT_NAME`, `getName`), producent „Vonar”, logo w pasku, okno „O programie”,
   folder presetów użytkownika `%APPDATA%\Vonar\Presets` (przy pierwszym uruchomieniu kopiuje presety ze starego
@@ -467,3 +467,5 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
 - Sprawdzone: CI na Linuksie i Windows zielone (przebieg 51605278687, instalator 17775839571, ważny do 2027-01-23); test aktualizacji
   z 1.0.0 i odinstalowania przeszedł; nagrania 328 presetów identyczne z 1.0.0; obciążenie procesora na 49 presetach bez zmian.
 - 🟡 Czeka na użytkownika: test w FL Studio.
+- Przed scaleniem: linki do prywatnych stron odsłuchu i ścieżka z kontenera usunięte z plików; w repo nie ma danych osobowych (pliki, autorzy
+  commitów, metadane obrazów sprawdzone 2026-12-24). PR do `main` otwarty; scala użytkownik albo Claude po jego zgodzie.
