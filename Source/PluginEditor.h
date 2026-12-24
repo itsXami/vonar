@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/MainPanel.h"
+#include "ui/HostFocus.h"
 
 // The window: scales the main panel and drives it with a timer.
 class VoltAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer
@@ -13,7 +14,7 @@ public:
     volt::ui::MainPanel& getPanel() noexcept { return panel; }
 
 private:
-    void timerCallback() override { panel.refresh(); }
+    void timerCallback() override { panel.refresh(); volt::ui::returnKeyboardToHost (*this); }
     double largestScale() const;
     void applyScale (double);
 
