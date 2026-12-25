@@ -1,5 +1,5 @@
 {
- "comment": "User verdicts from the two listening pages (keep / fix / remove). Fix = kept for now, to be reworked later. fixes_accepted = reworked versions (generate_fixes.py) chosen by the user instead of the old ones. 2026-11-12: besides the user's own clicks (Doom Drop Guitar, Octave Shimmer Pad, Xylophone Bright, Vibraphone Motor ~ Rosewood Marimba), flute-type, game-like and lo-fi presets were removed on the user's general direction (too much lo-fi / game sounds, fewer flutes). review_2026_11_12_removed: calm presets with a close neighbour, proposed on the review page (tools/presets/review_2026-11-12.json) and accepted by the user except Acid Bath and Fingerpicked Pattern Guitar; applied to every batch. review_2026_11_13_removed: final listening pass over the whole library (https://claude.ai/artifact/9tbnCmuGkTDJETBNWieChi, collection review3). 2026-11-13 later: user found too many Sad presets (limit: cut no more than 5 %); 8 Sad presets removed, each the closer one of a near-duplicate pair.",
+ "comment": "User verdicts from the two listening pages (keep / fix / remove). Fix = kept for now, to be reworked later. fixes_accepted = reworked versions (generate_fixes.py) chosen by the user instead of the old ones. 2026-11-12: besides the user's own clicks (Doom Drop Guitar, Octave Shimmer Pad, Xylophone Bright, Vibraphone Motor ~ Rosewood Marimba), flute-type, game-like and lo-fi presets were removed on the user's general direction (too much lo-fi / game sounds, fewer flutes). review_2026_11_12_removed: calm presets with a close neighbour, proposed on the review page (tools/presets/review_2026-11-12.json) and accepted by the user except Acid Bath and Fingerpicked Pattern Guitar; applied to every batch. review_2026_11_13_removed: final listening pass over the whole library ((private page), collection review3). 2026-11-13 later: user found too many Sad presets (limit: cut no more than 5 %); 8 Sad presets removed, each the closer one of a near-duplicate pair.",
  "batch1_removed": [
   "Air Raid",
   "Alarm Pulse",
@@ -132,7 +132,7 @@
     "Tape Wobble Piano"
    ],
    "similar": {},
-   "source": "https://claude.ai/artifact/5h4y2WKbszZwnf4XKTw8e1"
+   "source": "(private page)"
   },
   "guitar2": {
    "removed": [
@@ -140,7 +140,7 @@
     "Doom Drop Guitar"
    ],
    "similar": {},
-   "source": "https://claude.ai/artifact/S4h6gjhRp6NKfRxZSVyQrK"
+   "source": "(private page)"
   },
   "pluck1": {
    "removed": [
@@ -150,7 +150,7 @@
     "Tin Can Pluck"
    ],
    "similar": {},
-   "source": "https://claude.ai/artifact/S4h6gjhRp6NKfRxZSVyQrK"
+   "source": "(private page)"
   },
   "bell1": {
    "removed": [
@@ -164,7 +164,7 @@
    "similar": {
     "Vibraphone Motor": "Rosewood Marimba"
    },
-   "source": "https://claude.ai/artifact/S4h6gjhRp6NKfRxZSVyQrK"
+   "source": "(private page)"
   },
   "pad2": {
    "removed": [
@@ -172,7 +172,7 @@
     "Tape Hiss Pad"
    ],
    "similar": {},
-   "source": "https://claude.ai/artifact/S4h6gjhRp6NKfRxZSVyQrK"
+   "source": "(private page)"
   },
   "orch1": {
    "removed": [
@@ -185,17 +185,17 @@
     "Wooden Recorder"
    ],
    "similar": {},
-   "source": "https://claude.ai/artifact/S4h6gjhRp6NKfRxZSVyQrK"
+   "source": "(private page)"
   },
   "urban1": {
    "removed": [],
    "similar": {},
-   "source": "https://claude.ai/artifact/58GuSBQCQfgQCrfELBB3m4"
+   "source": "(private page)"
   },
   "drums1": {
    "removed": [],
    "similar": {},
-   "source": "https://claude.ai/artifact/N9pTkbj8dkoWF9VMLTgx6J (collection review2)"
+   "source": "(private page) (collection review2)"
   },
   "hard1": {
    "removed": [
@@ -207,18 +207,18 @@
     "Fuzz Wall Riff": "Industrial Guitar Wall (0.63)",
     "Blown Supersaw": "Rage Synth Lead (0.82)"
    },
-   "source": "https://claude.ai/artifact/N9pTkbj8dkoWF9VMLTgx6J (collection review2)"
+   "source": "(private page) (collection review2)"
   },
   "basics1": {
    "removed": [],
    "similar": {},
-   "source": "https://claude.ai/artifact/N9pTkbj8dkoWF9VMLTgx6J (collection review2)",
+   "source": "(private page) (collection review2)",
    "note": "Exempt from the novelty rule (plain sounds); near neighbours accepted: Plain Saw Lead~Rage Synth Lead 0.92, Pulse Lead~Machine Riff 0.99, Synth Piano~Honky Tonk Bar 0.92, Polysynth Chords~Disco String Stab 0.95, Warm Saw Pad~Slow Phaser Chords 1.14."
   },
   "sad1": {
    "removed": [],
    "similar": {},
-   "source": "https://claude.ai/artifact/N9pTkbj8dkoWF9VMLTgx6J (collection review2)",
+   "source": "(private page) (collection review2)",
    "note": "Near neighbours left for the user to judge on the listening page: Sad Trap Piano~Phaser Tremolo EP 1.10, Eerie Music Box~Tubular Bell 1.12, Weeping Guitar~Clean Delay Lead Guitar 1.09, Emo Guitar Pluck~Mandolin Tremolo 0.98, Emo Saw Lead~Eighties Solo Lead 1.08, Dark Cello Line~Solo Cello 1.01, Night Drive Arp~Funk Clav Keys 0.85."
   }
  },

@@ -65,6 +65,14 @@ bool PresetManager::parsePreset (const juce::String& json, PresetInfo& out, juce
             ids.add (v.toString());
         out.fxOrder = ids.joinIntoString (",");
     }
+    out.lfoCurves.clear();
+    if (auto* curves = root["lfo_curves"].getArray())
+        for (const auto& v : *curves)
+        {
+            LfoCurve c;
+            if (! LfoCurve::fromString (v.toString(), c)) errors.add (out.name + ": invalid LFO drawing");
+            out.lfoCurves.add (v.toString());
+        }
     out.tags.clear();
     if (auto* t = root["tags"].getArray())
         for (const auto& v : *t)
@@ -226,6 +234,12 @@ void PresetManager::applyPreset (const PresetInfo& p)
     if (p.version < kPresetVersion)
         migrateLegacyFx (apvts);
     setFxOrder (apvts, fx::orderFromString (p.fxOrder));
+    for (int l = 0; l < 2; ++l)
+    {
+        LfoCurve c;
+        LfoCurve::fromString (p.lfoCurves[l], c);
+        setLfoCurve (apvts, l, c);
+    }
 
     apvts.state.setProperty (kPresetNameProp, p.name, nullptr);
     apvts.state.setProperty (kPresetCategoryProp, p.category, nullptr);
@@ -283,6 +297,9 @@ juce::var PresetManager::currentStateToJson (const juce::String& name, const juc
         root->setProperty ("fx_order", order);
     }
 
+    if (apvts.getRawParameterValue (spec (Lfo1_Drawn).id)->load() >= 0.5f || apvts.getRawParameterValue (spec (Lfo2_Drawn).id)->load() >= 0.5f)
+        root->setProperty ("lfo_curves", juce::Array<juce::var> { getLfoCurve (apvts, 0).toString(), getLfoCurve (apvts, 1).toString() });
+
     auto* params = new juce::DynamicObject();
     for (int i = 0; i < NumParams; ++i) // user presets store every parameter explicitly
     {
@@ -329,6 +346,19 @@ juce::String PresetManager::saveUserPreset (const juce::String& rawName, const j
     rescan();
     return {};
 }
+
+LfoCurve PresetManager::getLfoCurve (const juce::AudioProcessorValueTreeState& state, int lfo)
+{
+    LfoCurve c;   // stays the default when nothing (or nonsense) is saved
+    LfoCurve::fromString (state.state.getProperty (lfoCurveProp (lfo)).toString(), c);
+    return c;
+}
+
+void PresetManager::setLfoCurve (juce::AudioProcessorValueTreeState& state, int lfo, const LfoCurve& curve)
+{
+    state.state.setProperty (lfoCurveProp (lfo), curve.toString(), nullptr);
+}
+
 fx::Order PresetManager::getFxOrder (const juce::AudioProcessorValueTreeState& state)
 {
     return fx::orderFromString (state.state.getProperty (kFxOrderProp, {}).toString());

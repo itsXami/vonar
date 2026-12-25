@@ -68,6 +68,10 @@ enum P : int
     EqLowFreq, EqLowGain, EqMidFreq, EqMidGain, EqMidQ, EqHighFreq, EqHighGain,
     RevLowCut, RevHighCut,
     CompThreshold, CompRatio, CompAttack, CompRelease, CompGain,
+    // Drawn LFO shapes (2026-12-24). Switches of their own, because one more item in the shape lists would shift the values
+    // that hosts have saved for the old ones. The drawing itself is not a parameter (PresetManager::lfoCurveProp).
+    Lfo1_Drawn, Lfo2_Drawn, Lfo1_Once, Lfo2_Once,
+    Lfo1_On, Lfo2_On,               // on by default, so older presets and projects sound the same
 
     NumParams
 };

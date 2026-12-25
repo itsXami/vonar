@@ -324,8 +324,8 @@ void Voice::render (const VoiceContext& ctx, float* outL, float* outR, int n) no
     {
         if (ctx.lfoRetrig[l])
         {
-            lfo[l].setShape (ctx.lfoShape[l]);
-            lv[l] = lfo[l].advance (ctx.lfoInc[l], n) * ctx.lfoDepth[l];
+            lfo[l].setShape (ctx.lfoShape[l], ctx.lfoTable[l]);
+            lv[l] = lfo[l].advance (ctx.lfoInc[l], n, ctx.lfoOnce[l]) * ctx.lfoDepth[l];
         }
         else
         {

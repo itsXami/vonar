@@ -11,16 +11,6 @@ namespace
 using cf = std::complex<float>;
 constexpr float kPi = juce::MathConstants<float>::pi;
 
-void flipBool (juce::AudioProcessorValueTreeState& state, int param)
-{
-    if (auto* p = state.getParameter (spec (param).id))
-    {
-        p->beginChangeGesture();
-        p->setValueNotifyingHost (p->getValue() >= 0.5f ? 0.0f : 1.0f);
-        p->endChangeGesture();
-    }
-}
-
 bool isOnParam (juce::AudioProcessorValueTreeState& state, int effect)
 {
     return state.getRawParameterValue (spec (fx::onParam (effect)).id)->load() >= 0.5f;
@@ -59,8 +49,8 @@ juce::String dbText (float db) { return (db > 0.05f ? "+" : "") + juce::String (
 
 juce::Colour fxColour (int effect)
 {
-    static const juce::uint32 c[fx::NumEffects] = { 0xffe8763a, 0xff3db8a6, 0xff6aa5e0, 0xffb39ae8, 0xff86c26a,
-                                                    0xffcfc6b6, 0xffd9a05b, 0xff5bc0de, 0xff8a8ff0, 0xffe2678f };
+    static const juce::uint32 c[fx::NumEffects] = { 0xffff9646, 0xff4ad6be, 0xff6ebaf0, 0xffc79cf5, 0xff8cd660,
+                                                    0xffe8ece8, 0xfff6c448, 0xff6ebaf0, 0xffaa96ff, 0xffff8a7a };
     return juce::Colour (c[juce::jlimit (0, fx::NumEffects - 1, effect)]);
 }
 
@@ -71,8 +61,6 @@ FxGraph::FxGraph (juce::AudioProcessorValueTreeState& s, int e, bool isMini) : s
     watched.push_back (fx::onParam (effect));
     lastValues.assign (watched.size(), -1.0e9f);
     setInterceptsMouseClicks (! mini, false);
-    if (! mini)
-        setRepaintsOnMouseActivity (false);
 }
 
 float FxGraph::get (int p) const { return state.getRawParameterValue (spec (p).id)->load(); }
@@ -347,6 +335,7 @@ void FxGraph::mouseDown (const juce::MouseEvent& e)
     active = hitHandle (e.position);
     if (active < 0)
         return;
+    if (onTouch) onTouch();
     dragStart = e.position;
     startY = effect == fx::Filter ? get (FxfRes) : (effect == fx::Compressor ? get (CompRatio) : 0.0f);
     const auto h = handles()[(size_t) active];
@@ -430,32 +419,28 @@ void FxGraph::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelD
 void FxGraph::paint (juce::Graphics& g)
 {
     const bool on = isOnParam (state, effect);
-    const auto colour = on ? fxColour (effect) : colours::faint;
-    const auto r = getLocalBounds().toFloat();
-    if (! mini)
-        VoltLookAndFeel::drawDisplay (g, r);
+    const auto colour = on ? fxColour (effect) : mini ? colours::faint : colours::dim;
     const auto a = plotArea();
 
     if (! mini)
     {
-        g.setColour (colours::grid);
         if (isFrequencyGraph (effect))
         {
-            g.setFont (VoltLookAndFeel::font (9.5f));
-            for (auto [f, name] : { std::pair<float, const char*> { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } })
+            for (auto [f, name] : { std::pair<float, const char*> { 50.0f, "50" }, { 100.0f, "100" }, { 200.0f, "200" }, { 500.0f, "500" },
+                                    { 1000.0f, "1k" }, { 2000.0f, "2k" }, { 5000.0f, "5k" }, { 10000.0f, "10k" } })
             {
-                g.setColour (colours::grid);
+                g.setColour (colours::track);
                 g.fillRect (xOfHz (f), a.getY(), 1.0f, a.getHeight());
-                g.setColour (colours::faint.withAlpha (0.8f));
-                g.drawText (name, (int) xOfHz (f) + 3, (int) a.getBottom() - 12, 30, 11, juce::Justification::left);
+                text (g, name, { xOfHz (f) + 5, a.getBottom() - 15, 40, 14 }, colours::faint, juce::Justification::centredLeft, 12.0f);
             }
             float lo = 0.0f, hi = 0.0f;
             dbRange (effect, lo, hi);
-            g.setColour (colours::grid);
+            g.setColour (colours::track);
             g.fillRect (a.getX(), a.getY() + a.getHeight() * hi / (hi - lo), a.getWidth(), 1.0f);   // 0 dB
         }
         else
         {
+            g.setColour (colours::track);
             for (float f : { 0.25f, 0.5f, 0.75f })
                 g.fillRect (a.getX(), a.getY() + a.getHeight() * f, a.getWidth(), 1.0f);
         }
@@ -480,7 +465,7 @@ void FxGraph::paint (juce::Graphics& g)
             const float x = a.getX() + 2.0f + spacing * (float) i;
             if (x > a.getRight() - 3.0f) break;
             const float h = a.getHeight() * 0.9f * level * (i == 0 ? 1.0f : mix);
-            const float w = mini ? 2.0f : juce::jmax (3.0f, spacing * 0.28f);
+            const float w = mini ? 3.0f : juce::jlimit (3.0f, 26.0f, spacing * 0.28f);
             const bool rightSide = ping && i % 2 == 0 && i > 0;   // ping-pong: every other echo on the other side
             g.setColour (colour.withAlpha (i == 0 ? 0.55f : (rightSide ? 0.6f : 1.0f)));
             g.fillRect (x, a.getBottom() - h, w, h);
@@ -497,8 +482,7 @@ void FxGraph::paint (juce::Graphics& g)
         fill.lineTo (a.getRight(), a.getBottom());
         fill.lineTo (a.getX(), a.getBottom());
         fill.closeSubPath();
-        g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.28f), 0.0f, a.getY(), colour.withAlpha (0.03f), 0.0f,
-                                                 a.getBottom(), false));
+        g.setColour (colour.withAlpha (0.12f));
         g.fillPath (fill);
     }
     if (effect == fx::Chorus && ! mini)
@@ -517,14 +501,11 @@ void FxGraph::paint (juce::Graphics& g)
         g.strokePath (right, juce::PathStrokeType (1.5f));
     }
     g.setColour (colour);
-    g.strokePath (path, juce::PathStrokeType (mini ? 1.4f : 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (path, juce::PathStrokeType (mini ? 1.8f : 2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     if (effect == fx::Compressor && ! mini && get (Squash) > 0.005f)
     {
-        g.setColour (colours::dimText);
-        g.setFont (VoltLookAndFeel::font (10.5f));
-        g.drawText ("+ Squash " + juce::String (juce::roundToInt (get (Squash) * 100.0f)) + " %", a.toNearestInt().removeFromBottom (14).withTrimmedLeft (4),
-                    juce::Justification::left);
+        text (g, "+ Squash " + juce::String (juce::roundToInt (get (Squash) * 100.0f)) + " %", a.withTop (a.getBottom() - 18).withTrimmedLeft (6), colours::dim, juce::Justification::centredLeft, 13.0f);
     }
 
     // Draggable points.
@@ -535,7 +516,7 @@ void FxGraph::paint (juce::Graphics& g)
         const auto p = handlePosition (i);
         const bool sel = i == shown;
         const float rad = sel ? 7.0f : 6.0f;
-        g.setColour (sel ? colour : colours::inset);
+        g.setColour (sel ? colour : colours::well);
         g.fillEllipse (p.x - rad, p.y - rad, rad * 2.0f, rad * 2.0f);
         g.setColour (colour);
         g.drawEllipse (p.x - rad, p.y - rad, rad * 2.0f, rad * 2.0f, 2.0f);
@@ -544,329 +525,241 @@ void FxGraph::paint (juce::Graphics& g)
     }
     if (shown >= 0)
     {
-        const auto text = valueTag (shown);
-        g.setFont (VoltLookAndFeel::font (11.0f));
-        const int w = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), text) + 14;
+        const auto tag = valueTag (shown);
+        const float w = textWidth (tag, 13.5f, true) + 18;
         const auto p = handlePosition (shown);
-        const bool left = p.x > a.getCentreX();
-        const juce::Rectangle<float> box (left ? a.getX() + 2.0f : a.getRight() - (float) w - 2.0f, a.getY() + 2.0f, (float) w, 18.0f);
-        g.setColour (colours::inset.withAlpha (0.92f));
-        g.fillRoundedRectangle (box, 2.0f);
-        g.setColour (colour.withAlpha (0.6f));
-        g.drawRoundedRectangle (box, 2.0f, 1.0f);
-        g.setColour (colours::text);
-        g.drawText (text, box.toNearestInt(), juce::Justification::centred);
+        const juce::Rectangle<float> box (juce::jlimit (a.getX(), a.getRight() - w, p.x - w * 0.5f), p.y > a.getY() + 36 ? p.y - 34 : p.y + 12, w, 22.0f);
+        g.setColour (colours::ink);
+        g.fillRoundedRectangle (box, 3.0f);
+        text (g, tag, box, juce::Colour (0xff0c0d0e), juce::Justification::centred, 13.5f, true);
     }
 }
 
 // =================================================================================================
-FxRow::FxRow (FxRack& r, juce::AudioProcessorValueTreeState& s, int e) : effect (e), rack (r), state (s), mini (s, e, true)
+namespace
 {
-    addAndMakeVisible (mini);
-    setTooltip (fx::names()[effect] + ": click the dot to switch on / off, click the name to show the panel, drag the grip to reorder");
-}
-
-void FxRow::resized() { mini.setBounds (getWidth() - 58, 13, 50, 18); }
-
-void FxRow::refresh()
+struct EffectKnob { int param; const char* name; int target; };   // target: what a macro can move it as, or -1
+std::vector<EffectKnob> knobsOf (int effect)
 {
-    mini.refresh();
-    const bool on = isOnParam (state, effect);
-    if (on != lastOn) { lastOn = on; repaint(); }
-}
-
-void FxRow::paint (juce::Graphics& g)
-{
-    const bool on = isOnParam (state, effect);
-    const auto c = fxColour (effect);
-    const auto r = getLocalBounds().toFloat();
-    VoltLookAndFeel::drawSurface (g, r, dragging ? colours::macroBar : colours::panel);
-    if (on)
-    {
-        g.setColour (c);
-        g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
-    }
-    // Grip.
-    g.setColour (colours::faint);
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 2; ++j)
-            g.fillEllipse (9.0f + 4.0f * (float) j, r.getCentreY() - 5.0f + 4.5f * (float) i, 2.0f, 2.0f);
-    // Switch.
-    const juce::Rectangle<float> dot (24.0f, r.getCentreY() - 6.0f, 12.0f, 12.0f);
-    if (on) { g.setColour (c); g.fillEllipse (dot); }
-    else { g.setColour (colours::track); g.drawEllipse (dot.reduced (1.0f), 2.0f); }
-    g.setColour (on ? c : colours::faint);
-    g.setFont (VoltLookAndFeel::font (13.0f, true));
-    g.drawText (fx::names()[effect], 44, 0, getWidth() - 106, getHeight(), juce::Justification::centredLeft);
-}
-
-void FxRow::mouseDown (const juce::MouseEvent& e)
-{
-    dragging = e.x < 20;
-    if (dragging) { setMouseCursor (juce::MouseCursor::DraggingHandCursor); repaint(); return; }
-    if (e.x < 42) rack.toggle (effect);
-    else rack.showPanel (effect);
-}
-
-void FxRow::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging)
-        rack.dragRow (effect, (int) e.getEventRelativeTo (&rack).position.y);
-}
-
-void FxRow::mouseUp (const juce::MouseEvent&)
-{
-    if (dragging) { dragging = false; setMouseCursor (juce::MouseCursor::NormalCursor); repaint(); }
-}
-
-// =================================================================================================
-FxPanel::FxPanel (juce::AudioProcessorValueTreeState& s, int e) : effect (e), graph (s, e, false), state (s)
-{
-    addAndMakeVisible (graph);
-    const auto c = fxColour (effect);
-    auto combo = [&] (int param, const juce::String& tip) {
-        auto cb = std::make_unique<ParamCombo> (state, param);
-        VoltLookAndFeel::setAccent (*cb, c);
-        cb->setTooltip (tip);
-        controls.push_back (std::move (cb));
-    };
     switch (effect)
     {
-        case fx::Distortion:
-        {
-            combo (DistType, "Distortion type");
-            auto t = std::make_unique<ParamToggle> (state, DistKeepLow, "KEEP LOW");
-            VoltLookAndFeel::setAccent (*t, c);
-            VoltLookAndFeel::setStyle (*t, "seg");
-            t->setTooltip ("Distort only above ~160 Hz: the sub stays clean and solid");
-            controls.push_back (std::move (t));
-            macroTargets.push_back ({ choices::DstDistDrive, &addKnob (DistDrive, "Drive") });
-            addKnob (DistTone, "Tone");
-            macroTargets.push_back ({ choices::DstDistMix, &addKnob (DistMix, "Mix") });
-            break;
-        }
-        case fx::Chorus:
-            addKnob (ChoRate, "Rate"); addKnob (ChoDepth, "Depth");
-            macroTargets.push_back ({ choices::DstModFxMix, &addKnob (ChoMix, "Mix") });
-            break;
-        case fx::Phaser:
-            addKnob (PhaRate, "Rate"); addKnob (PhaDepth, "Depth");
-            macroTargets.push_back ({ choices::DstModFxMix, &addKnob (PhaMix, "Mix") });
-            break;
-        case fx::Flanger:
-            addKnob (FlaRate, "Rate"); addKnob (FlaDepth, "Depth");
-            macroTargets.push_back ({ choices::DstModFxMix, &addKnob (FlaMix, "Mix") });
-            break;
-        case fx::Filter:
-            combo (FxfType, "Filter type");
-            addKnob (FxfCutoff, "Cutoff"); addKnob (FxfRes, "Resonance"); addKnob (FxfMix, "Mix");
-            break;
-        case fx::Eq:
-            addKnob (EqLowFreq, "Low Hz", Knob::Small); addKnob (EqLowGain, "Low", Knob::Small);
-            addKnob (EqMidFreq, "Mid Hz", Knob::Small); addKnob (EqMidGain, "Mid", Knob::Small);
-            addKnob (EqMidQ, "Q", Knob::Small);
-            addKnob (EqHighFreq, "High Hz", Knob::Small); addKnob (EqHighGain, "High", Knob::Small);
-            break;
-        case fx::Pump:
-            combo (PumpRate, "Pump rate (tempo synced)");
-            addKnob (PumpAmount, "Amount");
-            break;
-        case fx::Delay:
-            combo (DlyMode, "Stereo / Ping-pong");
-            combo (DlyTime, "Delay time (tempo synced)");
-            addKnob (DlyFeedback, "Feedback");
-            macroTargets.push_back ({ choices::DstDelayMix, &addKnob (DlyMix, "Mix") });
-            break;
-        case fx::Reverb:
-            addKnob (RevSize, "Size"); addKnob (RevDamp, "Damping");
-            addKnob (RevLowCut, "Low Cut"); addKnob (RevHighCut, "High Cut");
-            macroTargets.push_back ({ choices::DstReverbMix, &addKnob (RevMix, "Mix") });
-            break;
-        case fx::Compressor:
-            addKnob (Squash, "Squash"); addKnob (CompThreshold, "Threshold"); addKnob (CompRatio, "Ratio");
-            addKnob (CompAttack, "Attack"); addKnob (CompRelease, "Release"); addKnob (CompGain, "Gain");
-            break;
-        default: break;
+        case fx::Distortion: return { { DistDrive, "Drive", choices::DstDistDrive }, { DistTone, "Tone", -1 }, { DistMix, "Mix", choices::DstDistMix } };
+        case fx::Chorus:     return { { ChoRate, "Rate", -1 }, { ChoDepth, "Depth", -1 }, { ChoMix, "Mix", choices::DstModFxMix } };
+        case fx::Phaser:     return { { PhaRate, "Rate", -1 }, { PhaDepth, "Depth", -1 }, { PhaMix, "Mix", choices::DstModFxMix } };
+        case fx::Flanger:    return { { FlaRate, "Rate", -1 }, { FlaDepth, "Depth", -1 }, { FlaMix, "Mix", choices::DstModFxMix } };
+        case fx::Filter:     return { { FxfCutoff, "Cutoff", -1 }, { FxfRes, "Resonance", -1 }, { FxfMix, "Mix", -1 } };
+        case fx::Eq:         return { { EqLowFreq, "Low freq", -1 }, { EqLowGain, "Low", -1 }, { EqMidFreq, "Mid freq", -1 }, { EqMidGain, "Mid", -1 },
+                                      { EqMidQ, "Mid width (Q)", -1 }, { EqHighFreq, "High freq", -1 }, { EqHighGain, "High", -1 } };
+        case fx::Pump:       return { { PumpAmount, "Amount", -1 } };
+        case fx::Delay:      return { { DlyFeedback, "Feedback", -1 }, { DlyMix, "Mix", choices::DstDelayMix } };
+        case fx::Reverb:     return { { RevSize, "Size", -1 }, { RevDamp, "Damping", -1 }, { RevLowCut, "Low cut", -1 }, { RevHighCut, "High cut", -1 },
+                                      { RevMix, "Mix", choices::DstReverbMix } };
+        case fx::Compressor: return { { Squash, "Squash", -1 }, { CompThreshold, "Threshold", -1 }, { CompRatio, "Ratio", -1 }, { CompAttack, "Attack", -1 },
+                                      { CompRelease, "Release", -1 }, { CompGain, "Gain", -1 } };
+        default:             return {};
     }
-    for (auto& c2 : controls)
-        addAndMakeVisible (*c2);
-    lastOn = isOn();
 }
 
-Knob& FxPanel::addKnob (int param, const juce::String& caption, int size)
+std::vector<int> choicesOf (int effect)
 {
-    knobs.push_back (std::make_unique<Knob> (state, param, caption, fxColour (effect), size));
-    addAndMakeVisible (*knobs.back());
-    return *knobs.back();
-}
-
-bool FxPanel::isOn() const { return isOnParam (state, effect); }
-
-void FxPanel::resized()
-{
-    const bool on = isOn();
-    graph.setVisible (on);
-    for (auto& c : controls) c->setVisible (on);
-    for (auto& k : knobs) k->setVisible (on);
-    if (! on)
-        return;
-    int y = 40;
-    for (auto& c : controls)
+    switch (effect)
     {
-        c->setBounds (14, y, 136, 24);
-        y += 30;
+        case fx::Distortion: return { DistType, DistKeepLow };
+        case fx::Filter:     return { FxfType };
+        case fx::Pump:       return { PumpRate };
+        case fx::Delay:      return { DlyMode, DlyTime };
+        default:             return {};
     }
-    graph.setBounds (162, 10, 380, getHeight() - 20);
-    const bool small = knobs.size() > 6;
-    const int kw = small ? 56 : 64, kh = small ? 70 : 78;
-    int x = 556;
-    for (auto& k : knobs)
-    {
-        k->setBounds (x, (getHeight() - kh) / 2, kw, kh);
-        x += kw + (small ? 0 : 2);
-    }
+}
+} // namespace
+
+EffectKey::EffectKey (FxRack& r, int s) : Key ({}, place::effectKey (s)), rack (r), slot (s)
+{
+    fontSize = 13.5f;
+    setTooltip ("Click: show this effect.   Click the lamp: on / off.   Drag sideways: change the order");
 }
 
-void FxPanel::paint (juce::Graphics& g)
+void EffectKey::mouseDown (const juce::MouseEvent& e)
 {
-    const bool on = isOn();
-    const auto c = fxColour (effect);
-    const auto r = getLocalBounds().toFloat();
-    VoltLookAndFeel::drawSurface (g, r, colours::panel);
-    g.setColour (on ? c : colours::track);
-    g.fillRect (r.getX(), r.getY(), r.getWidth(), 2.0f);
-    const juce::Rectangle<float> dot (14.0f, 12.0f, 12.0f, 12.0f);
-    if (on) { g.setColour (c); g.fillEllipse (dot); }
-    else { g.setColour (colours::track); g.drawEllipse (dot.reduced (1.0f), 2.0f); }
-    g.setColour (on ? c : colours::faint);
-    g.setFont (VoltLookAndFeel::titleFont (13.0f));
-    g.drawText (fx::names()[effect].toUpperCase(), 34, 8, 200, 20, juce::Justification::centredLeft);
-    if (! on)
-    {
-        g.setColour (colours::faint);
-        g.setFont (VoltLookAndFeel::font (11.0f));
-        g.drawText ("off - click the dot to switch on", 200, 8, 300, 20, juce::Justification::centredLeft);
-    }
+    if (e.mods.isPopupMenu()) return;
+    down = true;
+    moved = false;
+    held = rack.order()[(size_t) slot];
+    if (e.x > getWidth() - 38) { held = -1; rack.toggle (rack.order()[(size_t) slot]); }
+    else rack.select (held);
+    repaint();
 }
 
-void FxPanel::mouseDown (const juce::MouseEvent& e)
+void EffectKey::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.y < 34 && e.x < 180)
-        flipBool (state, fx::onParam (effect));
+    if (held < 0 || (! moved && std::abs (e.getDistanceFromDragStartX()) < 8)) return;
+    moved = true;
+    rack.dragTo (held, e.getEventRelativeTo (&rack).x);
 }
 
-void FxPanel::refresh()
+EffectSlot::EffectSlot (FxRack& r, State& s, int e) : effect (e), rack (r), mini (s, e, true)
 {
-    graph.refresh();
-    const bool on = isOn();
-    if (on != lastOn)
-    {
-        lastOn = on;
-        resized();
-        repaint();
-    }
+    addAndMakeVisible (mini);
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    setTooltip (fx::names()[e] + ": drag to change the order, double-click to switch on / off");
 }
+
+void EffectSlot::paint (juce::Graphics& g)
+{
+    if (! chosen) return;
+    g.setColour (juce::Colours::white.withAlpha (0.075f));
+    g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (3, 0), 4.0f);
+}
+
+void EffectSlot::mouseDown (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) rack.select (effect); }
+void EffectSlot::mouseDrag (const juce::MouseEvent& e) { if (std::abs (e.getDistanceFromDragStartX()) >= 8) rack.dragTo (effect, e.getEventRelativeTo (&rack).x); }
+void EffectSlot::mouseDoubleClick (const juce::MouseEvent&) { rack.toggle (effect); }
 
 // =================================================================================================
-FxRack::FxRack (juce::AudioProcessorValueTreeState& s) : state (s)
+FxRack::FxRack (State& s) : state (s)
 {
     for (int e = 0; e < fx::NumEffects; ++e)
     {
-        rows.push_back (std::make_unique<FxRow> (*this, state, e));
-        addAndMakeVisible (*rows.back());
-        panelList.push_back (std::make_unique<FxPanel> (state, e));
-        content.addAndMakeVisible (*panelList.back());
+        const auto on = [this, e] { if (! isOnParam (state, e)) toggle (e); };   // an effect that is off would not react
+        graphs.push_back (std::make_unique<FxGraph> (state, e, false));
+        graphs.back()->setBounds (place::effects.getX() + 12, place::effects.getY() + 40, place::effects.getWidth() - 24, 146);
+        graphs.back()->onTouch = on;
+        addChildComponent (*graphs.back());
+        slots.push_back (std::make_unique<EffectSlot> (*this, state, e));
+        addAndMakeVisible (*slots.back());
+        keys.push_back (std::make_unique<EffectKey> (*this, e));
+        addAndMakeVisible (*keys.back());
+
+        auto& set = controls[(size_t) e];
+        const auto list = knobsOf (e);
+        for (size_t i = 0; i < list.size(); ++i)
+        {
+            auto k = std::make_unique<Knob> (state, list[i].param, list[i].name, juce::Point<int>(), place::kLoose, 126);
+            k->place ({ place::kWidth / 2 + juce::roundToInt (((float) i - (float) (list.size() - 1) * 0.5f) * (float) place::kLooseStep), place::kLooseY });
+            k->onTouch = on;
+            if (list[i].target >= 0) macroTargets.push_back ({ list[i].target, k.get() });
+            set.knobs.push_back (std::move (k));
+            addChildComponent (*set.knobs.back());
+        }
+        for (int p : choicesOf (e))
+        {
+            auto c = std::make_unique<Pick> (state, p, colours::text, 15.5f);
+            if (p == DistKeepLow)
+            {
+                c->setWords ("Low end: distorted", "Low end: clean");
+                c->setTooltip ("Clean: distorts only above about 160 Hz, so the sub stays solid");
+            }
+            c->onWidth = [this] (int) { layoutPicks(); };
+            set.picks.push_back (std::move (c));
+            addChildComponent (*set.picks.back());
+        }
     }
-    viewport.setViewedComponent (&content, false);
-    viewport.setScrollBarsShown (true, false);
-    viewport.setScrollBarThickness (8);
-    addAndMakeVisible (viewport);
+    onOff.onPress = [this] { toggle (selected); };
+    onOff.setTooltip ("Switch the shown effect on or off");
+    addAndMakeVisible (onOff);
     shownOrder.fill (-1);
+    setBounds (0, 0, place::kWidth, place::kHeight);
+    setInterceptsMouseClicks (false, true);
+    const int first = juce::jlimit (0, (int) fx::NumEffects - 1, (int) state.state.getProperty ("uiEffect", (int) fx::Distortion));
+    select (first);
+    refresh();
 }
 
-fx::Order FxRack::order() const { return PresetManager::getFxOrder (state); }
-
-std::vector<FxPanel*> FxRack::panels() const
+void FxRack::select (int effect)
 {
-    std::vector<FxPanel*> out;
-    for (auto& p : panelList) out.push_back (p.get());
-    return out;
+    if (effect < 0 || effect >= fx::NumEffects) return;
+    selected = effect;
+    state.state.setProperty ("uiEffect", effect, nullptr);
+    for (int e = 0; e < fx::NumEffects; ++e)
+    {
+        const bool show = e == effect;
+        graphs[(size_t) e]->setVisible (show);
+        for (auto& k : controls[(size_t) e].knobs) k->setVisible (show);
+        for (auto& p : controls[(size_t) e].picks) p->setVisible (show);
+        slots[(size_t) e]->setChosen (show);
+    }
+    layoutPicks();
+    refresh();
+    repaint (0, 0, place::kWidth, place::output.getY() - 16);
 }
 
-void FxRack::paint (juce::Graphics& g)
+void FxRack::layoutPicks()
 {
-    g.setColour (colours::dimText);
-    g.setFont (VoltLookAndFeel::titleFont (11.5f));
-    g.drawText ("SIGNAL CHAIN", 14, 4, 200, 20, juce::Justification::centredLeft);
-    g.setColour (colours::faint);
-    g.setFont (VoltLookAndFeel::font (10.5f));
-    g.drawText ("drag the grip to reorder", 14, getHeight() - 22, 210, 16, juce::Justification::centredLeft);
-}
-
-void FxRack::resized()
-{
-    viewport.setBounds (232, 2, getWidth() - 238, getHeight() - 4);
-    shownOrder.fill (-1);
-    layout();
+    const int y = place::effects.getY() + 13;
+    int x = place::effects.getX() + 20 + juce::roundToInt (textWidth (fx::names()[selected], 20.0f, true)) + 18;
+    onOff.setBounds (x, y + 1, 44, 24);
+    x += 44 + 22;
+    for (auto& p : controls[(size_t) selected].picks)
+    {
+        const int w = p->idealWidth();
+        p->setBounds (x, y, w, 26);
+        x += w + 16;
+    }
 }
 
 void FxRack::layout()
 {
     const auto o = order();
     for (int i = 0; i < fx::NumEffects; ++i)
-        rows[(size_t) o[(size_t) i]]->setBounds (6, 28 + i * 47, 220, 43);
-    const int w = viewport.getWidth() - viewport.getScrollBarThickness() - 2;
-    int y = 0;
-    for (int e : o)
     {
-        auto& p = *panelList[(size_t) e];
-        p.setBounds (0, y, w, p.preferredHeight());
-        y += p.preferredHeight() + 6;
+        const int e = o[(size_t) i];
+        keys[(size_t) i]->setLabel (fx::names()[e]);
+        auto& slot = *slots[(size_t) e];
+        slot.setBounds (place::effectKey (i).getX(), place::effects.getY() + 190, 111, 78);
     }
-    content.setSize (w, juce::jmax (y, viewport.getHeight()));
     shownOrder = o;
-    for (int e = 0; e < fx::NumEffects; ++e)
-        shownOn[(size_t) e] = isOnParam (state, e);
+    repaint (place::effects);
 }
 
 void FxRack::refresh()
 {
-    bool relayout = order() != shownOrder;
-    for (int e = 0; e < fx::NumEffects; ++e)
-        relayout = relayout || isOnParam (state, e) != shownOn[(size_t) e];
-    if (relayout)
-        layout();
-    for (auto& r : rows) r->refresh();
-    for (auto& p : panelList) p->refresh();
+    if (order() != shownOrder) layout();
+    for (int i = 0; i < fx::NumEffects; ++i) keys[(size_t) i]->setLit (isOnParam (state, shownOrder[(size_t) i]));
+    for (auto& s : slots) s->mini.refresh();
+    graphs[(size_t) selected]->refresh();
+    const bool on = isOnParam (state, selected);
+    onOff.setLabel (on ? "On" : "Off");
+    onOff.setOn (on);
+    for (auto& k : controls[(size_t) selected].knobs) k->refresh();
+    for (auto& p : controls[(size_t) selected].picks) p->refresh();
 }
+
+fx::Order FxRack::order() const { return PresetManager::getFxOrder (state); }
 
 void FxRack::toggle (int effect)
 {
-    flipBool (state, fx::onParam (effect));
+    const int p = fx::onParam (effect);
+    setOnce (state, p, plainValue (state, p) >= 0.5f ? 0.0f : 1.0f);
     refresh();
 }
 
-void FxRack::showPanel (int effect)
-{
-    if (effect < 0 || effect >= fx::NumEffects)
-        return;
-    refresh();
-    viewport.setViewPosition (0, panelList[(size_t) effect]->getY());
-}
-
-void FxRack::dragRow (int effect, int y)
+void FxRack::dragTo (int effect, int x)
 {
     auto o = order();
-    const int target = juce::jlimit (0, fx::NumEffects - 1, (y - 28) / 47);
-    const auto it = std::find (o.begin(), o.end(), effect);
-    const int from = (int) (it - o.begin());
-    if (from == target)
-        return;
+    const int target = juce::jlimit (0, (int) fx::NumEffects - 1, (x - place::effectKey (0).getX()) / (place::effectKey (1).getX() - place::effectKey (0).getX()));
     std::vector<int> v (o.begin(), o.end());
-    v.erase (v.begin() + from);
+    const auto it = std::find (v.begin(), v.end(), effect);
+    if (it == v.end() || it - v.begin() == target) return;
+    v.erase (it);
     v.insert (v.begin() + target, effect);
     std::copy (v.begin(), v.end(), o.begin());
     PresetManager::setFxOrder (state, o);
     refresh();
+}
+
+void FxRack::paint (juce::Graphics& g)
+{
+    const auto d = place::effects.toFloat();
+    text (g, fx::names()[selected], { d.getX() + 20, d.getY() + 12, 200, 28 }, colours::text, juce::Justification::centredLeft, 20, true);
+    text (g, "drag an effect to change the order", { d.getRight() - 320, d.getY() + 12, 300, 28 }, colours::dim, juce::Justification::centredRight, 14.5f);
+    for (const auto& k : controls[(size_t) selected].knobs) skin->drawPart (g, Skin::LooseKnob, k->middle().toFloat());
+    g.setColour (colours::faint);
+    for (int i = 1; i < fx::NumEffects; ++i)
+    {
+        const float x = (float) place::effectKey (i).getX() - 3, y = d.getY() + 229;
+        juce::Path p;
+        p.startNewSubPath (x - 2, y - 4); p.lineTo (x + 2, y); p.lineTo (x - 2, y + 4);
+        g.strokePath (p, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
 }
 } // namespace volt::ui

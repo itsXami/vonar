@@ -1,5 +1,5 @@
 {
- "comment": "Review page https://claude.ai/artifact/BMQsLcGGQxdgUVt3BDU7mi (db collection 'review', doc id = 'id' below). propose = Claude's removal proposal (not yet applied); level / mood from tools/presets/energy_mood.py (known to be wrong for saturated basses, see docs/DIAGNOZA_2026-11-12.md). User changes so far: Acid Bath kept (Aggressive), Fingerpicked Pattern Guitar kept, mood Soft.",
+ "comment": "Review page (private page) (db collection 'review', doc id = 'id' below). propose = Claude's removal proposal (not yet applied); level / mood from tools/presets/energy_mood.py (known to be wrong for saturated basses, see docs/DIAGNOZA_2026-11-12.md). User changes so far: Acid Bath kept (Aggressive), Fingerpicked Pattern Guitar kept, mood Soft.",
  "presets": [
   {
    "id": "000",

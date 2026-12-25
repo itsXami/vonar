@@ -305,6 +305,13 @@ std::array<ParamSpec, NumParams> buildSpecs()
     set (CompAttack, F ("comp_attack", "Compressor Attack", 0.0002f, 0.2f, 0.01f, 0.01f, "s"));
     set (CompRelease, F ("comp_release", "Compressor Release", 0.01f, 1.5f, 0.15f, 0.15f, "s"));
     set (CompGain, F ("comp_gain", "Compressor Gain", 0.0f, 24.0f, 0.0f, 0.0f, "dB"));
+    for (int l = 0; l < 2; ++l)
+    {
+        const juce::String id = "lfo" + juce::String (l + 1), name = "LFO " + juce::String (l + 1);
+        set (Lfo1_Drawn + l, B (id + "_drawn", name + " Drawn Shape", false));
+        set (Lfo1_Once + l, B (id + "_once", name + " Once", false));
+        set (Lfo1_On + l, B (id + "_on", name + " On", true));
+    }
 
     for ([[maybe_unused]] auto& p : s)
         jassert (p.id.isNotEmpty());
