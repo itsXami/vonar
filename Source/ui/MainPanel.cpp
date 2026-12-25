@@ -42,16 +42,18 @@ void Connection::refresh()
     to.refresh();
     amount.refresh();
     const int a = juce::roundToInt (plainValue (state, first)), b = juce::roundToInt (plainValue (state, first + 1));
-    if (a == source && b == target) return;
+    const bool on = (a != choices::SrcLfo1 && a != choices::SrcLfo2) || plainValue (state, Lfo1_On + a - choices::SrcLfo1) >= 0.5f;
+    if (a == source && b == target && on == live) return;
+    live = on;
     source = a;
     target = b;
-    from.setColour (sourceColour (a));
-    amount.setColour (sourceColour (a));
-    to.setColour (b == choices::DstNone ? colours::dim : colours::text);
+    from.setColour (on ? sourceColour (a) : colours::dim);
+    amount.setColour (on ? sourceColour (a) : colours::dim);
+    to.setColour (b == choices::DstNone || ! on ? colours::dim : colours::text);
     const bool used = a != choices::SrcNone || b != choices::DstNone;
     to.setVisible (used);
     amount.setVisible (used);
-    amount.setActive (a != choices::SrcNone && b != choices::DstNone);
+    amount.setActive (a != choices::SrcNone && b != choices::DstNone && on);
 }
 
 void Connection::paint (juce::Graphics& g)
@@ -146,7 +148,6 @@ void MainPanel::buildSynth()
     {
         const int b = Lfo1_Shape + l * kLfoParamCount;
         const auto d = place::lfo (l);
-        synth.titles.push_back ({ { d.getX(), 484 }, "LFO " + juce::String (l + 1) });
         auto& view = add<LfoView> (synth, state, l);
         view.setBounds (contents (d, 14));
         view.onPress = [this, l] { showLfo (l); };
@@ -156,7 +157,7 @@ void MainPanel::buildSynth()
         shape.setDrawing (Lfo1_Drawn + l, [this, l] { showLfo (l); });
         shape.setBounds (d.getX() + 10, d.getY() + 4, 96, 18);
         rates[0][l] = &knob (synth, b + 2, "Rate", place::lfoKnob (l, 0), place::kSmall, 60);
-        knob (synth, b + 4, "Depth", place::lfoKnob (l, 1), place::kSmall, 60);
+        addLfo (synth, l, { d.getX(), 484 }, knob (synth, b + 4, "Depth", place::lfoKnob (l, 1), place::kSmall, 60), shape);
     }
 
     struct Small { int param; const char* name; const char* title; int target; };
@@ -184,12 +185,26 @@ void MainPanel::buildSynth()
     add<Pick> (synth, state, ArpRate, colours::text, 13.5f).setBounds (line (3));
 }
 
+void MainPanel::addLfo (Page& page, int l, juce::Point<int> title, Knob& depth, Pick& shape)
+{
+    const auto lfoName = "LFO " + juce::String (l + 1);
+    const int tabOf = &page == &synth ? 0 : 1;
+    page.titles.push_back ({ title, lfoName });
+    auto& onOff = add<TextButton> (page, "On");
+    onOff.setBounds (title.x + 43, title.y - 14, 36, 20);
+    onOff.setTooltip ("Switch " + lfoName + " on or off. Its shape and connections stay");
+    onOff.onPress = [this, l] { setOnce (state, Lfo1_On + l, isLfoOn (l) ? 0.0f : 1.0f); refresh(); };
+    lfoParts[tabOf][l] = { &onOff, &depth, &shape, tabOf == 0 ? colours::dim : colours::text, {} };
+    const float cap = tabOf == 0 ? 12.4f : 28.2f;
+    depth.setCap (cap);
+    rates[tabOf][l]->setCap (cap);
+}
+
 void MainPanel::buildMod()
 {
     for (int l = 0; l < 2; ++l)
     {
         const int b = Lfo1_Shape + l * kLfoParamCount;
-        mod.titles.push_back ({ { 36, place::row (l) + 10 }, "LFO " + juce::String (l + 1) });
         auto& view = add<LfoView> (mod, state, l);
         view.setBounds (contents (place::wide (l), 20));
         view.onPress = [this, l] { showLfo (l); };
@@ -198,9 +213,12 @@ void MainPanel::buildMod()
         shape.setBounds (contents (place::wide (l)).withHeight (20).withWidth (100).translated (0, -4));
         shape.setDrawing (Lfo1_Drawn + l, [this, l] { showLfo (l); });
         rates[1][l] = &knob (mod, b + 2, "Rate", place::modKnob (l, 0), place::kLarge, 104);
-        knob (mod, b + 4, "Depth", place::modKnob (l, 1), place::kLarge, 104);
-        add<SwitchKey> (mod, state, b + 1, "Sync", place::modKey (l, 0)).setTooltip ("The rate is a note length and follows the tempo of the song");
-        add<SwitchKey> (mod, state, b + 5, "Retrigger", place::modKey (l, 1)).setTooltip ("The LFO starts again with every note");
+        addLfo (mod, l, { 36, place::row (l) + 10 }, knob (mod, b + 4, "Depth", place::modKnob (l, 1), place::kLarge, 104), shape);
+        auto& sync = add<SwitchKey> (mod, state, b + 1, "Sync", place::modKey (l, 0));
+        sync.setTooltip ("The rate is a note length and follows the tempo of the song");
+        auto& retrigger = add<SwitchKey> (mod, state, b + 5, "Retrigger", place::modKey (l, 1));
+        retrigger.setTooltip ("The LFO starts again with every note");
+        lfoParts[1][l].keys = { &sync, &retrigger };
     }
     mod.titles.push_back ({ { 36, 484 }, "Mod envelope" });
     auto& view = add<EnvelopeView> (mod, state);
@@ -356,6 +374,15 @@ void MainPanel::refresh()
     {
         const int b = Lfo1_Shape + l * kLfoParamCount;
         rates[tab][l]->bind (plainValue (state, b + 1) >= 0.5f ? b + 3 : b + 2, "Rate");
+        const auto& parts = lfoParts[tab][l];
+        const bool on = isLfoOn (l);
+        parts.onOff->setLabel (on ? "On" : "Off");
+        parts.onOff->setOn (on);
+        rates[tab][l]->setActive (on);
+        parts.depth->setActive (on);
+        parts.shape->setColour (on ? parts.colour : colours::faint);
+        for (auto* k : parts.keys) k->setAlpha (on ? 1.0f : 0.5f);
+        grips[(size_t) l]->setOn (on);
     }
     for (auto* c : page.controls) c->refresh();
     for (auto* k : page.switches) k->refresh();
@@ -475,6 +502,7 @@ void MainPanel::dropLfo (int lfo, juce::Point<float> at)
             // The amount first, so an old one is never heard.
             if (isNew || std::abs (plainValue (state, b + 2)) < 0.005f) setOnce (state, b + 2, 0.3f);
             if (isNew) { setOnce (state, b + 1, (float) target); setOnce (state, b, (float) (choices::SrcLfo1 + lfo)); }
+            if (! isLfoOn (lfo)) setOnce (state, Lfo1_On + lfo, 1.0f);
         }
     grips[0]->setVisible (tab == SynthTab);
     grips[1]->setVisible (tab == SynthTab);
@@ -486,7 +514,7 @@ void MainPanel::refreshLinks()
     if (links.isDragging()) dragLfo (dragged, draggedTo);   // also while the mouse rests
     const auto& engine = processor.getEngine();
     const bool sounding = engine.isSounding();
-    struct Moved { Knob* knob; int target, count; float low, high, now; };
+    struct Moved { Knob* knob; int target, count; float low, high, now, off; };   // off: how far LFOs that are off would move it
     std::vector<Moved> moved;
     juce::String note;
     juce::Point<float> noteAt;
@@ -503,11 +531,15 @@ void MainPanel::refreshLinks()
             {
                 if (! isShown (*k)) continue;
                 auto it = std::find_if (moved.begin(), moved.end(), [k] (const Moved& x) { return x.knob == k; });
-                if (it == moved.end()) it = moved.insert (moved.end(), { k, dst, 0, 0, 0, 0 });
+                if (it == moved.end()) it = moved.insert (moved.end(), { k, dst, 0, 0, 0, 0, 0 });
                 const float amount = plainValue (state, b + 2), reach = std::abs (amount) * plainValue (state, Lfo1_Depth + lfo * kLfoParamCount);
-                it->low -= reach;
-                it->high += reach;
-                it->now += amount * engine.getLfoValue (lfo);
+                if (isLfoOn (lfo))
+                {
+                    it->low -= reach;
+                    it->high += reach;
+                    it->now += amount * engine.getLfoValue (lfo);
+                }
+                else it->off += reach;
                 if (first == nullptr) { first = k; side = it->count; }
                 ++it->count;
             }
@@ -518,14 +550,18 @@ void MainPanel::refreshLinks()
             const auto offset = small ? juce::Point<float> (26, 17) : juce::Point<float> (first->ringRadius() + 3, first->ringRadius() - 2);
             dial.place (middleOf (*first).translated (side == 0 ? offset.x : -offset.x, offset.y), small ? 5.5f : 8.0f);
             dial.refresh();
+            dial.setOn (isLfoOn (lfo));
             if (dial.isDragged()) { note = dial.amountText(); noteAt = dial.middle().translated (16, -14); }
         }
         dial.setVisible (show || dial.isDragged());
     }
     std::vector<LinkLayer::Arc> arcs;
     for (const auto& k : moved)
-        arcs.push_back ({ middleOf (*k.knob), k.knob->ringRadius() + (k.knob->getDiameter() < 60 ? 0.5f : 2.0f), movedPosition (state, k.knob->getIndex(), k.target, k.low),
-                          movedPosition (state, k.knob->getIndex(), k.target, k.high), sounding ? movedPosition (state, k.knob->getIndex(), k.target, k.now) : -1.0f });
+    {
+        const bool on = k.high > 0 || k.off <= 0;
+        const auto at = [&] (float amount) { return movedPosition (state, k.knob->getIndex(), k.target, amount); };
+        arcs.push_back ({ middleOf (*k.knob), k.knob->ringRadius() + (k.knob->getDiameter() < 60 ? 0.5f : 2.0f), at (on ? k.low : -k.off), at (on ? k.high : k.off), sounding && on ? at (k.now) : -1.0f, on });
+    }
     links.setArcs (std::move (arcs));
     links.setNote (noteAt, note);
 }

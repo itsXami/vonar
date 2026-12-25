@@ -358,7 +358,8 @@ class LfoView final : public juce::Component, public juce::SettableTooltipClient
 public:
     LfoView (juce::AudioProcessorValueTreeState& s, int l)
         : state (s), lfo (l), shape (s.getRawParameterValue (spec (Lfo1_Shape + l * kLfoParamCount).id)),
-          depth (s.getRawParameterValue (spec (Lfo1_Depth + l * kLfoParamCount).id)), drawn (s.getRawParameterValue (spec (Lfo1_Drawn + l).id))
+          depth (s.getRawParameterValue (spec (Lfo1_Depth + l * kLfoParamCount).id)), drawn (s.getRawParameterValue (spec (Lfo1_Drawn + l).id)),
+          on (s.getRawParameterValue (spec (Lfo1_On + l).id))
     {
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
         setTitle ("Draw LFO " + juce::String (l + 1));
@@ -373,8 +374,10 @@ public:
     {
         const int sh = drawn->load() >= 0.5f ? -2 : juce::roundToInt (shape->load());
         const float d = depth->load();
+        const bool o = on->load() >= 0.5f;
         const auto c = sh == -2 ? state.state.getProperty (PresetManager::lfoCurveProp (lfo)).toString() : juce::String();
-        if (sh == lastShape && std::abs (d - lastDepth) <= 1.0e-4f && c == lastCurve) return;
+        if (sh == lastShape && std::abs (d - lastDepth) <= 1.0e-4f && c == lastCurve && o == lastOn) return;
+        lastOn = o;
         lastShape = sh;
         lastDepth = d;
         if (c != lastCurve || sh == -2) curve = PresetManager::getLfoCurve (state, lfo);
@@ -386,7 +389,8 @@ public:
     {
         const auto r = getLocalBounds().toFloat();
         const auto area = r.reduced (0.0f, 1.0f);
-        const auto colour = isMouseOver() ? colours::mod.brighter (0.35f) : colours::mod;
+        const auto plain = lastOn ? colours::mod : colours::faint;
+        const auto colour = isMouseOver() ? plain.brighter (0.35f) : plain;
         const float size = 0.25f + 0.75f * juce::jlimit (0.0f, 1.0f, lastDepth);
         if (lastShape == -2) { drawCurve (g, curve, area.withSizeKeepingCentre (area.getWidth(), area.getHeight() * size), colour, 1.8f, 0.14f); return; }
         static const float steps[8] = { 0.3f, -0.7f, 0.9f, -0.2f, 0.55f, -0.95f, 0.1f, 0.75f };
@@ -420,6 +424,8 @@ private:
     std::atomic<float>* shape;
     std::atomic<float>* depth;
     std::atomic<float>* drawn;
+    std::atomic<float>* on;
+    bool lastOn = true;
     int lastShape = -1;
     float lastDepth = -1.0f;
     juce::String lastCurve;

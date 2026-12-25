@@ -310,6 +310,7 @@ std::array<ParamSpec, NumParams> buildSpecs()
         const juce::String id = "lfo" + juce::String (l + 1), name = "LFO " + juce::String (l + 1);
         set (Lfo1_Drawn + l, B (id + "_drawn", name + " Drawn Shape", false));
         set (Lfo1_Once + l, B (id + "_once", name + " Once", false));
+        set (Lfo1_On + l, B (id + "_on", name + " On", true));
     }
 
     for ([[maybe_unused]] auto& p : s)

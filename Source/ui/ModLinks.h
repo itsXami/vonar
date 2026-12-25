@@ -20,10 +20,11 @@ public:
     void mouseDown (const juce::MouseEvent& e) override { dragging = ! e.mods.isPopupMenu(); if (dragging) onDrag (lfo, where (e)); }
     void mouseDrag (const juce::MouseEvent& e) override { if (dragging) onDrag (lfo, where (e)); }
     void mouseUp (const juce::MouseEvent& e) override { if (std::exchange (dragging, false)) onDrop (lfo, where (e)); }
+    void setOn (bool b) { if (on != b) { on = b; repaint(); } }
 private:
     juce::Point<float> where (const juce::MouseEvent& e) const { return e.getEventRelativeTo (getParentComponent()).position; }
     int lfo;
-    bool dragging = false;
+    bool dragging = false, on = true;
 };
 
 // How much a connection moves its knob.
@@ -41,10 +42,12 @@ public:
     juce::String getTooltip() override;
     bool isDragged() const { return isMouseButtonDown(); }
     juce::String amountText() const { return valueText; }
+    void setOn (bool b) { if (on != b) { on = b; repaint(); } }   // grey while its LFO is off
     void remove();
 private:
     int slot;
     float radius = 8.0f;
+    bool on = true;
 };
 
 // The rings, arcs and labels, over the plate and under the lists. Never takes the mouse.
@@ -55,6 +58,7 @@ public:
     {
         juce::Point<float> centre;
         float radius = 0, low = 0, high = 0, now = -1;   // positions of the knob, 0 to 1; now below 0: nothing sounds
+        bool on = true;                                  // grey while the LFO is off
         bool operator== (const Arc& o) const;
     };
     struct Ring { juce::Point<float> centre; float radius; bool under; };

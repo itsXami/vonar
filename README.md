@@ -95,8 +95,8 @@ display and the page keys; the macros and the output are always at the bottom.
 2. **Synth:** Osc A and Osc B (wavetable, the current shape drawn as one line, a large Position knob, Warp – click its name to
    choose the mode –, Level, Pan, Unison, Octave, Semi, Fine, and the **String** key for a plucked string), Filter (type,
    curve, a large Cutoff knob, Resonance, Drive, Env amount, Keytrack, Vowel), Envelopes (the Amp / Filter / Mod / Pitch
-   keys choose which one the graph and the faders show), and a strip below: LFO 1 and LFO 2 (the shape list also has note
-   lengths, retrigger and once), Unison, Sub (with its shape) and Noise, String, Voice (Glide, **Bend**: the pitch-bend range in
+   keys choose which one the graph and the faders show), and a strip below: LFO 1 and LFO 2 (each with an
+   **On/Off** switch; the shape list also has note lengths, retrigger and once), Unison, Sub (with its shape) and Noise, String, Voice (Glide, **Bend**: the pitch-bend range in
    semitones), Arp. The small display on the right has Poly / Mono / Legato and the arpeggiator: on / off, direction, rate.
    - **Moving a knob with an LFO:** drag the violet dot beside *LFO 1* or *LFO 2* onto a knob. The knobs that can be moved
      get a ring. For the effects, hold the dot over the **Effects** key for a moment. The small dial that appears beside

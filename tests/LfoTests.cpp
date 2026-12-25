@@ -108,6 +108,28 @@ struct LfoTests final : juce::UnitTest
             for (size_t i = 60; i < once.size(); ++i) expect (once[i] < 0.002f, "once: stays at the end");
         }
 
+        beginTest ("The On/Off switch: off moves nothing, and nothing clicks");
+        {
+            LfoCurve gate;
+            gate.points = LfoCurve::shapes()[2].points;
+            auto s = defaults();
+            s.v[Lfo1_Drawn] = 1.0f;
+            s.v[Lfo1_Retrig] = 1.0f;
+            const auto on = levels (s, gate, 1.0);
+            expect (on[60] < 0.002f, "on: the gate closes");
+            for (const bool once : { false, true })
+            {
+                s.v[Lfo1_Once] = once ? 1.0f : 0.0f;
+                s.v[Lfo1_On] = 0.0f;
+                const auto off = levels (s, gate, 1.0);
+                s.v[Lfo1_On] = 1.0f;
+                s.v[Lfo1_Depth] = 0.0f;
+                const auto flat = levels (s, gate, 1.0);
+                s.v[Lfo1_Depth] = 1.0f;
+                for (size_t i = 0; i < off.size(); ++i) expectWithinAbsoluteError (off[i], flat[i], 1.0e-6f, "off is the same as no depth");
+            }
+        }
+
         beginTest ("Projects and presets keep the drawing; older ones sound as before");
         {
             VoltAudioProcessor a, b;
@@ -119,11 +141,13 @@ struct LfoTests final : juce::UnitTest
             PresetManager::setLfoCurve (a.apvts, 1, c);
             set (a, Lfo2_Drawn, 1.0f);
             set (a, Lfo2_Once, 1.0f);
+            set (a, Lfo1_On, 0.0f);
             juce::MemoryBlock state;
             a.getStateInformation (state);
             b.setStateInformation (state.getData(), (int) state.getSize());
             expectEquals (PresetManager::getLfoCurve (b.apvts, 1).toString(), c.toString());
             expect (get (b, Lfo2_Drawn) > 0.5f && get (b, Lfo2_Once) > 0.5f && get (b, Lfo1_Drawn) < 0.5f);
+            expect (get (b, Lfo1_On) < 0.5f && get (b, Lfo2_On) > 0.5f, "the switch is saved");
 
             PresetInfo info;
             juce::StringArray errors;
@@ -135,11 +159,12 @@ struct LfoTests final : juce::UnitTest
             d.getPresetManager().loadPresetByName ("Init");
             expectEquals (PresetManager::getLfoCurve (d.apvts, 1).toString(), LfoCurve().toString(), "the next preset starts with a new drawing");
             expect (get (d, Lfo2_Drawn) < 0.5f);
+            expect (get (d, Lfo1_On) > 0.5f, "and with both LFOs on");
             for (const auto& p : d.getPresetManager().getPresets()) if (p.isFactory) expect (! p.params.hasProperty ("lfo1_drawn"));
 
             // A project from before 1.1 has none of the new entries.
             auto xml = juce::AudioProcessor::getXmlFromBinary (old.getData(), (int) old.getSize());
-            for (const char* id : { "lfo1_drawn", "lfo2_drawn", "lfo1_once", "lfo2_once" })
+            for (const char* id : { "lfo1_drawn", "lfo2_drawn", "lfo1_once", "lfo2_once", "lfo1_on", "lfo2_on" })
             {
                 auto* e = xml->getChildByAttribute ("id", id);
                 expect (e != nullptr);
@@ -151,6 +176,7 @@ struct LfoTests final : juce::UnitTest
             juce::AudioProcessor::copyXmlToBinary (*xml, older);
             b.setStateInformation (older.getData(), (int) older.getSize());
             expect (get (b, Lfo2_Drawn) < 0.5f && get (b, Lfo2_Once) < 0.5f, "switched off again");
+            expect (get (b, Lfo1_On) > 0.5f && get (b, Lfo2_On) > 0.5f, "the LFOs of older projects are on");
         }
 
         beginTest ("An LFO dropped on a knob makes a connection");
@@ -164,7 +190,9 @@ struct LfoTests final : juce::UnitTest
             for (int m = 0; m < kNumModSlots; ++m) for (int i = 0; i < 3; ++i) set (p, slot (m, i), 0.0f);   // Init has the macros connected
             panel.dragLfo (0, cutoff);
             expectEquals (get (p, slot (0, 0)), 0.0f, "nothing before the drop");
+            set (p, Lfo1_On, 0.0f);
             panel.dropLfo (0, cutoff);
+            expect (get (p, Lfo1_On) > 0.5f, "an LFO that is dropped on a knob is on");
             expectEquals (juce::roundToInt (get (p, slot (0, 0))), (int) choices::SrcLfo1);
             expectEquals (juce::roundToInt (get (p, slot (0, 1))), (int) choices::DstCutoff);
             expectWithinAbsoluteError (get (p, slot (0, 2)), 0.3f, 1.0e-4f);

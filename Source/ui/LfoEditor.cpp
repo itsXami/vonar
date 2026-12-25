@@ -151,7 +151,7 @@ void LfoEditor::Graph::paint (juce::Graphics& g)
         g.setColour (i == 2 ? colours::edge : juce::Colour (0xff1e2223));
         g.fillRect (all.getX(), r.getY() + r.getHeight() * (float) i / 4.0f - 0.5f, all.getWidth(), 1.0f);
     }
-    const auto colour = owner.isDrawn() ? colours::mod : colours::dim;
+    const auto colour = owner.isDrawn() && owner.shownOn ? colours::mod : colours::dim;
     drawCurve (g, owner.curve, r, colour, 2.6f, 0.16f);
     const auto& points = owner.curve.points;
     for (int i = 0; i + 1 < (int) points.size(); ++i)
@@ -195,6 +195,8 @@ LfoEditor::LfoEditor (State& s, std::array<CurveHistory, 2>& h, int l)
     const auto put = [this] (TextButton& b, int x, int y, int w, int height, std::function<void()> f) { b.setBounds (x, y, w, height); b.onPress = std::move (f); addAndMakeVisible (b); };
     put (one, 16, 16, 72, 30, [this] { setLfo (0); });
     put (two, 94, 16, 72, 30, [this] { setLfo (1); });
+    put (onOff, 176, 16, 48, 30, [this] { toggle (Lfo1_On + lfo); });
+    onOff.setTooltip ("Switch this LFO on or off. Its shape and connections stay");
     put (undo, 848, 16, 58, 30, [this] { step (history[(size_t) lfo].undo, history[(size_t) lfo].redo); });
     put (redo, 912, 16, 58, 30, [this] { step (history[(size_t) lfo].redo, history[(size_t) lfo].undo); });
     put (clear, 976, 16, 58, 30, [this] { const auto was = curve.toString(); curve.points = { { 0, 0.5f, 0 }, { 1, 0.5f, 0 } }; store(); keep (was); });
@@ -303,7 +305,10 @@ void LfoEditor::refresh()
     sync.setOn (plainValue (state, first() + 1) >= 0.5f);
     once.setOn (plainValue (state, Lfo1_Once + lfo) >= 0.5f);
     retrigger.setOn (plainValue (state, first() + 5) >= 0.5f || plainValue (state, Lfo1_Once + lfo) >= 0.5f);
-    if (isDrawn() != shownDrawn) { shownDrawn = isDrawn(); repaint(); }
+    const bool on = plainValue (state, Lfo1_On + lfo) >= 0.5f;
+    onOff.setLabel (on ? "On" : "Off");
+    onOff.setOn (on);
+    if (isDrawn() != shownDrawn || on != shownOn) { shownDrawn = isDrawn(); shownOn = on; repaint(); }
     const float now = phase && isDrawn() ? phase (lfo) : -1.0f;
     if (! juce::approximatelyEqual (now, graph.play)) { graph.play = now; graph.repaint(); }
 }
@@ -315,8 +320,10 @@ void LfoEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (r, 5);
     g.setColour (colours::edge);
     g.drawRoundedRectangle (r.reduced (0.5f), 5, 1);
-    if (! shownDrawn)
-        text (g, "LFO " + juce::String (lfo + 1) + " plays " + displayText (state, first()) + " now. Draw here or choose a shape to use the drawing instead.", { 188, 16, 640, 30 }, colours::soft, J::centredLeft, 14);
+    const auto title = "LFO " + juce::String (lfo + 1);
+    if (! shownOn || ! shownDrawn)
+        text (g, ! shownOn ? title + " is off and moves nothing." : title + " plays " + displayText (state, first()) + " now. Draw here or choose a shape to use the drawing instead.",
+              { 238, 16, 600, 30 }, colours::soft, J::centredLeft, 14);
     text (g, "Click to add a point, drag to move it, double-click to remove it. The small dots bend the line.", { 16, 368, 900, 20 }, colours::dim, J::centredLeft, 14);
     const std::pair<int, const char*> names[] = { { 16, "Shapes" }, { 624, "Grid" }, { 728, "Rate" }, { 832, "Depth" } };
     for (const auto& [x, name] : names) text (g, name, { (float) x, 398, 90, 20 }, colours::dim, J::centredLeft, 14);

@@ -331,6 +331,11 @@ void Knob::paint (juce::Graphics& g)
 {
     const auto c = centre.toFloat();
     const float a = active ? 1.0f : 0.32f;
+    if (! active && cap > 0)
+    {
+        g.setGradientFill (juce::ColourGradient::vertical (juce::Colour (0xff434343), c.y - cap, juce::Colour (0xff303030), c.y + cap));
+        g.fillEllipse (juce::Rectangle<float> (c, c).expanded (cap));
+    }
     drawPointer (g, c, (float) diameter, norm, a);
     const bool big = diameter >= 60, hot = isMouseOverOrDragging() && active;
     const auto n = nameArea().toFloat();

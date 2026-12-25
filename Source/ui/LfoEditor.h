@@ -74,10 +74,10 @@ private:
     State& state;
     std::array<CurveHistory, 2>& history;
     int lfo = 0, grid = 16;
-    bool shownDrawn = false;
+    bool shownDrawn = false, shownOn = true;
     LfoCurve curve;
     Graph graph { *this };
-    TextButton one { "LFO 1" }, two { "LFO 2" }, undo { "Undo" }, redo { "Redo" }, clear { "Clear" }, close { "Close" };
+    TextButton one { "LFO 1" }, two { "LFO 2" }, onOff { "On" }, undo { "Undo" }, redo { "Redo" }, clear { "Clear" }, close { "Close" };
     TextButton gridKey { {} }, sync { "Sync" }, retrigger { "Retrigger" }, once { "Once" };
     std::vector<std::unique_ptr<Tile>> tiles;
     ValueField rate, depth;

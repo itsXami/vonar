@@ -469,3 +469,11 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
 - 🟡 Czeka na użytkownika: test w FL Studio.
 - Przed scaleniem: linki do prywatnych stron odsłuchu i ścieżka z kontenera usunięte z plików; w repo nie ma danych osobowych (pliki, autorzy
   commitów, metadane obrazów sprawdzone 2026-12-24). PR do `main` otwarty; scala użytkownik albo Claude po jego zgodzie.
+
+### Wyłącznik LFO (2026-12-25, decyzja użytkownika po makiecie)
+- Parametry `lfo1_on` / `lfo2_on`, domyślnie włączone, więc starsze projekty i presety brzmią tak samo. Wyłączony LFO niczym nie rusza
+  (także efektami i przy „Once”), a rysunek, ustawienia i połączenia zostają. Przejście jest wygładzone, bez trzasku.
+- Przycisk **On/Off** przy obu LFO na stronach Synth i Mod oraz w edytorze rysunku. Wyłączony LFO jest szary: gałki, fala, kropka,
+  łuki na gałkach i jego wiersze na liście połączeń. Przeciągnięcie wyłączonego LFO na gałkę włącza go.
+- Sprawdzone na Linuksie: 77 grup testów, 0 błędów; 328 presetów plik w plik jak przed zmianą; klikanie w żywym oknie 13/13 i przeciąganie.
+- Zrzuty `docs/ui-*.png`, README i opis wydania 1.1.0 uzupełnione. Instalator sprzed tej zmiany (17775839571) jest nieaktualny.

@@ -36,9 +36,10 @@ void LfoGrip::paint (juce::Graphics& g)
 {
     const auto c = getLocalBounds().toFloat().getCentre();
     const bool hot = isMouseOverOrDragging();
-    g.setColour (colours::mod.withAlpha (hot ? 0.4f : 0.2f));
+    const auto colour = on ? colours::mod : colours::faint;
+    g.setColour (colour.withAlpha (hot ? 0.4f : 0.2f));
     g.fillEllipse (juce::Rectangle<float> (15, 15).withCentre (c).expanded (hot ? 2.0f : 0.0f));
-    g.setColour (colours::mod);
+    g.setColour (colour);
     g.fillEllipse (juce::Rectangle<float> (8.4f, 8.4f).withCentre (c));
 }
 
@@ -83,12 +84,13 @@ void AmountDial::paint (juce::Graphics& g)
     const auto c = getLocalBounds().toFloat().getCentre();
     g.setColour (juce::Colour (0xff0c0d0e));
     g.fillEllipse (juce::Rectangle<float> (c, c).expanded (radius + 2.2f));
-    g.setColour (juce::Colour (isMouseOverOrDragging() ? 0xff4a4270 : 0xff262238));
+    const auto tint = [this] (juce::uint32 argb) { const juce::Colour full (argb); return on ? full : full.withSaturation (0.0f); };
+    g.setColour (tint (isMouseOverOrDragging() ? 0xff4a4270 : 0xff262238));
     g.fillEllipse (juce::Rectangle<float> (c, c).expanded (radius));
     const float w = radius * 0.34f, r = radius - w * 0.5f;
-    g.setColour (juce::Colour (0xff4a426e));
+    g.setColour (tint (0xff4a426e));
     drawArc (g, c, r, 0, 1, w);
-    g.setColour (colours::mod);
+    g.setColour (on ? colours::mod : colours::dim);
     drawArc (g, c, r, std::min (0.5f, norm), std::max (0.5f, norm), w);
 }
 
@@ -96,7 +98,7 @@ void AmountDial::paint (juce::Graphics& g)
 bool LinkLayer::Arc::operator== (const Arc& o) const
 {
     const auto same = [] (float a, float b) { return std::abs (a - b) < 0.002f; };
-    return centre == o.centre && same (radius, o.radius) && same (low, o.low) && same (high, o.high) && same (now, o.now);
+    return on == o.on && centre == o.centre && same (radius, o.radius) && same (low, o.low) && same (high, o.high) && same (now, o.now);
 }
 
 void LinkLayer::setArcs (std::vector<Arc> next)
@@ -149,7 +151,7 @@ void LinkLayer::paint (juce::Graphics& g)
     {
         for (const auto& a : arcs)
         {
-            g.setColour (colours::mod);
+            g.setColour (a.on ? colours::mod : colours::faint);
             drawArc (g, a.centre, a.radius, a.low, std::max (a.high, a.low + 0.002f), a.radius > 30 ? 3.4f : 2.6f);
             if (a.now >= 0)
             {

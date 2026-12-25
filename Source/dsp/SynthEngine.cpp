@@ -345,7 +345,10 @@ void SynthEngine::beginChunk (int n) noexcept
         ctx.lfoRetrig[l] = raw.b (b + 5) || ctx.lfoOnce[l];
         ctx.lfoTable[l] = raw.b (Lfo1_Drawn + l) ? &lfoTables[l].read() : nullptr;
         ctx.lfoShape[l] = raw.i (b + 0);
-        ctx.lfoDepth[l] = sm[(size_t) (b + 4)];
+        const float on = raw.b (Lfo1_On + l) ? 1.0f : 0.0f;
+        lfoOn[l] += (on - lfoOn[l]) * alpha;
+        if (std::abs (on - lfoOn[l]) < 1.0e-4f) lfoOn[l] = on;
+        ctx.lfoDepth[l] = sm[(size_t) (b + 4)] * lfoOn[l];
         globalLfo[l].setShape (ctx.lfoShape[l], ctx.lfoTable[l]);
         if (sync)
             globalLfo[l].setPhase (chunkPpq / beats);
@@ -436,6 +439,8 @@ void SynthEngine::renderChunk (float* L, float* R, int n) noexcept
     for (int l = 0; l < 2; ++l)
         if (const auto* v = ctx.lfoOnce[l] ? newestVoice() : nullptr)
             onceHeld[l] = v->lastLfo[l];
+        else
+            onceHeld[l] *= lfoOn[l];
 
     float gdst[choices::NumModDests] {};
     computeGlobalMods (gdst);
