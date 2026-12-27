@@ -486,3 +486,10 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
   drugiego). Kliknięcie włącza oscylator i podnosi Level z 0 na 80 %, żeby było go słychać; gałka Level działa tam cały czas.
 - Sprawdzone na Linuksie: 79 grup testów, 0 błędów; 328 presetów plik w plik jak przed zmianą; klikanie w żywym oknie 24/24.
 - Zrzut `docs/ui-snapshot.png`, README i opis wydania uzupełnione. Instalator sprzed tej zmiany (17853909374) jest nieaktualny.
+
+### Odczyt za końcem bufora (2026-12-27, zgłoszenie użytkownika)
+- Pozycja minimalnie poniżej 0 (np. -1e-9) po dodaniu długości bufora zaokrąglała się we float do tej długości i kod czytał jedną próbkę za
+  pamięcią. Dotyczyło filtra Comb, struny i delaya, także w 1.0.0. Wszystkie trzy używają teraz `readRing` z `DspUtil.h`.
+- Odtworzone na starym kodzie: „Bowed Cymbal”, A4, 48 kHz (jedyne trafienie przy przeszukaniu wszystkich presetów na wielu nutach).
+- Sprawdzone na Linuksie: 80 grup testów, 0 błędów; pluginval 5; 328 presetów bit w bit jak przed zmianą. Instalator sprzed tej zmiany
+  (17995990838) jest nieaktualny.
