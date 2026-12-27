@@ -313,6 +313,17 @@ void SynthEngine::beginChunk (int n) noexcept
     const auto& bank = WavetableBank::get();
     ctx.table[0] = &bank[raw.i (OscA_Table)];
     ctx.table[1] = &bank[raw.i (OscB_Table)];
+    const auto fade = [alpha] (float& now, bool isOn)
+    {
+        const float on = isOn ? 1.0f : 0.0f;
+        now += (on - now) * alpha;
+        if (std::abs (on - now) < 1.0e-4f) now = on;
+    };
+    for (int o = 0; o < 2; ++o)
+    {
+        fade (oscOn[o], raw.b (OscA_On + o));
+        ctx.oscOn[o] = oscOn[o];
+    }
     ctx.modWheel = modWheel;
     ctx.aftertouch = aftertouch;
     // Pitch bend glides over ~5 ms so a stepped wheel does not produce audible pitch steps.
@@ -345,9 +356,7 @@ void SynthEngine::beginChunk (int n) noexcept
         ctx.lfoRetrig[l] = raw.b (b + 5) || ctx.lfoOnce[l];
         ctx.lfoTable[l] = raw.b (Lfo1_Drawn + l) ? &lfoTables[l].read() : nullptr;
         ctx.lfoShape[l] = raw.i (b + 0);
-        const float on = raw.b (Lfo1_On + l) ? 1.0f : 0.0f;
-        lfoOn[l] += (on - lfoOn[l]) * alpha;
-        if (std::abs (on - lfoOn[l]) < 1.0e-4f) lfoOn[l] = on;
+        fade (lfoOn[l], raw.b (Lfo1_On + l));
         ctx.lfoDepth[l] = sm[(size_t) (b + 4)] * lfoOn[l];
         globalLfo[l].setShape (ctx.lfoShape[l], ctx.lfoTable[l]);
         if (sync)

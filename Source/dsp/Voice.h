@@ -29,6 +29,7 @@ struct VoiceContext
     const float* smooth = nullptr;        // smoothed float values indexed by P
     float cutoffPitch = 0.0f;             // smoothed base cutoff as MIDI pitch
     const Wavetable* table[2] {};
+    float oscOn[2] { 1.0f, 1.0f };        // 0: the oscillator is off; in between while it fades
     float modWheel = 0.0f, aftertouch = 0.0f;
     float bendSemis = 0.0f;               // pitch wheel x bend range, smoothed per chunk
     float macros[kNumMacros] {};

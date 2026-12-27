@@ -64,6 +64,8 @@ public:
     Knob* targetAt (juce::Point<float> at, int& target) const;
     void dragLfo (int lfo, juce::Point<float> at);
     void dropLfo (int lfo, juce::Point<float> at);
+    bool isOscOn (int osc) const { return plainValue (state, OscA_On + osc) >= 0.5f && isOscHeard (osc); }
+    void switchOsc (int osc);                 // what its On/Off button does
     AmountDial& getDial (int slot) { return *dials[(size_t) slot]; }
 
     std::function<void (double)> onScale;     // the size was chosen from the menu
@@ -83,6 +85,7 @@ private:
     int findConnection (int source, int target) const;     // its slot, or a free one, or -1
     void refreshLinks();
     void addLfo (Page&, int lfo, juce::Point<int> title, Knob& depth, Pick& shape);   // its title and what turns grey while it is off
+    bool isOscHeard (int osc) const;                       // its level, or what it does to the other oscillator, is above nothing
     bool isLfoOn (int lfo) const { return plainValue (state, Lfo1_On + lfo) >= 0.5f; }
 
     VoltAudioProcessor& processor;
@@ -123,6 +126,8 @@ private:
     Knob* rates[2][2] {};                     // page, LFO: a rate in Hz or a note length
     struct LfoParts { TextButton* onOff; Knob* depth; Pick* shape; juce::Colour colour; std::vector<SwitchKey*> keys; };
     LfoParts lfoParts[2][2] {};               // page, LFO
+    struct OscParts { TextButton* onOff; Knob* level; Pick* table; SwitchKey* string; std::vector<Knob*> knobs; };   // knobs: all but the level
+    OscParts oscParts[2] {};
     Knob* strings[2] {};
     Knob* vowel = nullptr;
     Knob* macros[kNumMacros] {};

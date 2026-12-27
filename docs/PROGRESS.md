@@ -477,3 +477,12 @@ Plan z `docs/DIAGNOZA_2026-11-12.md` wykonany w całości, plus perkusja na pro�
   łuki na gałkach i jego wiersze na liście połączeń. Przeciągnięcie wyłączonego LFO na gałkę włącza go.
 - Sprawdzone na Linuksie: 77 grup testów, 0 błędów; 328 presetów plik w plik jak przed zmianą; klikanie w żywym oknie 13/13 i przeciąganie.
 - Zrzuty `docs/ui-*.png`, README i opis wydania 1.1.0 uzupełnione. Instalator sprzed tej zmiany (17775839571) jest nieaktualny.
+
+### Wyłączniki Osc A i Osc B (2026-12-27, prośba użytkownika)
+- Parametry `oscA_on` / `oscB_on`, domyślnie włączone, więc starsze projekty i presety brzmią tak samo. Wyłączony oscylator milczy i nie
+  kształtuje drugiego przez FM/RM; ustawienia zostają. Przejście wygładzone, bez trzasku.
+- Przycisk **On/Off** obok nazw Osc A i Osc B, taki sam jak przy LFO. Wyłączony oscylator jest szary i jego gałek nie da się ruszyć.
+- 224 z 328 presetów ma Osc B na 0 %, więc przycisk pokazuje tam **Off** (`MainPanel::isOscOn`: poziom, modulacja poziomu albo FM/RM do
+  drugiego). Kliknięcie włącza oscylator i podnosi Level z 0 na 80 %, żeby było go słychać; gałka Level działa tam cały czas.
+- Sprawdzone na Linuksie: 79 grup testów, 0 błędów; 328 presetów plik w plik jak przed zmianą; klikanie w żywym oknie 24/24.
+- Zrzut `docs/ui-snapshot.png`, README i opis wydania uzupełnione. Instalator sprzed tej zmiany (17853909374) jest nieaktualny.

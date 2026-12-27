@@ -130,6 +130,118 @@ struct LfoTests final : juce::UnitTest
             }
         }
 
+        beginTest ("Oscillators off: the same as at level 0, and nothing left of FM and RM");
+        {
+            const auto render = [] (const ParamSnapshot& s)
+            {
+                SynthEngine e;
+                e.prepare (48000.0, 256);
+                return renderNotes (e, s, { 48, 55 }, 0.6, 0.4, 48000.0).L;
+            };
+            const auto same = [this] (const std::vector<float>& x, const std::vector<float>& y, const char* what)
+            {
+                float most = 0;
+                for (size_t i = 0; i < x.size(); ++i) most = std::max (most, std::abs (x[i] - y[i]));
+                expect (most < 1.0e-6f, juce::String (what) + ": " + juce::String (most, 6));
+            };
+            for (const bool strings : { false, true })
+            {
+                auto s = defaults();
+                s.v[OscA_Level] = 0.8f;
+                s.v[OscB_Level] = 0.6f;
+                s.v[OscB_Semi] = 7.0f;
+                s.v[OscA_Type] = s.v[OscB_Type] = strings ? 1.0f : 0.0f;
+                const auto both = render (s);
+                for (int o = 0; o < 2; ++o)
+                {
+                    const int level = OscA_Level + o * kOscParamCount;
+                    auto off = s, silent = s;
+                    off.v[(size_t) (OscA_On + o)] = 0.0f;
+                    silent.v[(size_t) level] = 0.0f;
+                    const auto one = render (off);
+                    same (one, render (silent), "off is silent");
+                    expect (peak (one) > 0.02f && peak (one) < peak (both), "the other one still plays");
+                }
+                s.v[OscA_On] = s.v[OscB_On] = 0.0f;
+                expect (peak (render (s)) < 1.0e-6f, "both off: silence");
+            }
+            for (const int mode : { (int) choices::WarpFM, (int) choices::WarpRM })
+            {
+                auto s = defaults();
+                s.v[OscB_Semi] = 7.0f;
+                const auto plain = render (s);
+                s.v[OscA_Warp] = (float) mode;
+                s.v[OscA_WarpAmt] = 0.7f;
+                const auto shaped = render (s);
+                float most = 0;
+                for (size_t i = 0; i < plain.size(); ++i) most = std::max (most, std::abs (plain[i] - shaped[i]));
+                expect (most > 0.05f, "B shapes A, also at level 0");
+                s.v[OscB_On] = 0.0f;
+                same (render (s), plain, "and stops when it is off");
+            }
+
+            // Switched while a note is held: no jump larger than the wave itself has.
+            auto s = defaults();
+            s.v[OscA_Table] = (float) (int) spec (OscB_Table).defaultValue;    // a sine
+            s.v[AmpS] = 1.0f;
+            SynthEngine e;
+            e.prepare (48000.0, 256);
+            std::vector<float> all;
+            for (int block = 0; block < 200; ++block)
+            {
+                float l[256] {}, r[256] {};
+                juce::MidiBuffer midi;
+                if (block == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 48, 0.8f), 0);
+                s.v[OscA_On] = (block / 40) % 2 == 0 ? 1.0f : 0.0f;
+                e.process (l, r, 256, midi, s, {});
+                all.insert (all.end(), l, l + 256);
+            }
+            const auto step = [&all] (int from, int to) { float m = 0; for (int i = from * 256 + 1; i < to * 256; ++i) m = std::max (m, std::abs (all[(size_t) i] - all[(size_t) i - 1])); return m; };
+            const float usual = step (20, 39);
+            expect (usual > 1.0e-4f && step (39, 200) < usual * 1.6f, "no click: " + juce::String (step (39, 200) / usual, 2));
+            expect (rms (all.data() + 70 * 256, 256) < 1.0e-5f && rms (all.data() + 110 * 256, 256) > 0.01f, "off, then on again");
+        }
+
+        beginTest ("The switches of the oscillators in the window");
+        {
+            VoltAudioProcessor p;
+            std::unique_ptr<VoltAudioProcessorEditor> editor (dynamic_cast<VoltAudioProcessorEditor*> (p.createEditor()));
+            auto& panel = editor->getPanel();
+            p.getPresetManager().loadPresetByName ("Init");
+            panel.setTab (ui::MainPanel::SynthTab);
+            panel.refresh();
+            const auto off = [&panel] (juce::Point<int> knob) { int target; return panel.targetAt (knob.toFloat(), target) == nullptr; };
+            const auto positionA = ui::place::position (0), positionB = ui::place::position (1), levelB = ui::place::oscKnob (1, 0, 1);
+            expect (panel.isOscOn (0) && ! panel.isOscOn (1), "B is at 0 %, so it is off");
+            expect (! off (positionA) && off (positionB) && ! off (levelB), "its level can still be turned up");
+            set (p, OscB_Level, 0.3f);
+            panel.refresh();
+            expect (panel.isOscOn (1) && ! off (positionB));
+            panel.switchOsc (1);
+            expect (! panel.isOscOn (1) && get (p, OscB_On) < 0.5f && off (positionB) && off (levelB));
+            expectWithinAbsoluteError (get (p, OscB_Level), 0.3f, 1.0e-4f, "its settings stay");
+            panel.switchOsc (1);
+            expect (panel.isOscOn (1));
+            expectWithinAbsoluteError (get (p, OscB_Level), 0.3f, 1.0e-4f);
+            set (p, OscB_Level, 0.0f);
+            panel.switchOsc (1);
+            expect (panel.isOscOn (1) && get (p, OscB_Level) > 0.5f, "switched on at 0 %, it is turned up, so that it is heard");
+            // At 0 %, but shaping the other one: that is on.
+            set (p, OscB_Level, 0.0f);
+            set (p, OscA_Warp, (float) choices::WarpFM);
+            expect (panel.isOscOn (1));
+            panel.switchOsc (1);
+            expect (! panel.isOscOn (1) && get (p, OscB_On) < 0.5f);
+            panel.switchOsc (1);
+            expect (panel.isOscOn (1) && get (p, OscB_Level) < 0.01f);
+            set (p, OscA_Warp, 0.0f);
+            expect (! panel.isOscOn (1));
+            set (p, Mod1_Amt, 0.4f);
+            set (p, Mod1_Dst, (float) choices::DstLevelB);
+            set (p, Mod1_Src, (float) choices::SrcLfo1);
+            expect (panel.isOscOn (1), "something turns its level up");
+        }
+
         beginTest ("Projects and presets keep the drawing; older ones sound as before");
         {
             VoltAudioProcessor a, b;
@@ -142,12 +254,13 @@ struct LfoTests final : juce::UnitTest
             set (a, Lfo2_Drawn, 1.0f);
             set (a, Lfo2_Once, 1.0f);
             set (a, Lfo1_On, 0.0f);
+            set (a, OscB_On, 0.0f);
             juce::MemoryBlock state;
             a.getStateInformation (state);
             b.setStateInformation (state.getData(), (int) state.getSize());
             expectEquals (PresetManager::getLfoCurve (b.apvts, 1).toString(), c.toString());
             expect (get (b, Lfo2_Drawn) > 0.5f && get (b, Lfo2_Once) > 0.5f && get (b, Lfo1_Drawn) < 0.5f);
-            expect (get (b, Lfo1_On) < 0.5f && get (b, Lfo2_On) > 0.5f, "the switch is saved");
+            expect (get (b, Lfo1_On) < 0.5f && get (b, Lfo2_On) > 0.5f && get (b, OscB_On) < 0.5f && get (b, OscA_On) > 0.5f, "the switches are saved");
 
             PresetInfo info;
             juce::StringArray errors;
@@ -159,12 +272,12 @@ struct LfoTests final : juce::UnitTest
             d.getPresetManager().loadPresetByName ("Init");
             expectEquals (PresetManager::getLfoCurve (d.apvts, 1).toString(), LfoCurve().toString(), "the next preset starts with a new drawing");
             expect (get (d, Lfo2_Drawn) < 0.5f);
-            expect (get (d, Lfo1_On) > 0.5f, "and with both LFOs on");
+            expect (get (d, Lfo1_On) > 0.5f && get (d, OscB_On) > 0.5f, "and with everything switched on");
             for (const auto& p : d.getPresetManager().getPresets()) if (p.isFactory) expect (! p.params.hasProperty ("lfo1_drawn"));
 
             // A project from before 1.1 has none of the new entries.
             auto xml = juce::AudioProcessor::getXmlFromBinary (old.getData(), (int) old.getSize());
-            for (const char* id : { "lfo1_drawn", "lfo2_drawn", "lfo1_once", "lfo2_once", "lfo1_on", "lfo2_on" })
+            for (const char* id : { "lfo1_drawn", "lfo2_drawn", "lfo1_once", "lfo2_once", "lfo1_on", "lfo2_on", "oscA_on", "oscB_on" })
             {
                 auto* e = xml->getChildByAttribute ("id", id);
                 expect (e != nullptr);
@@ -176,7 +289,7 @@ struct LfoTests final : juce::UnitTest
             juce::AudioProcessor::copyXmlToBinary (*xml, older);
             b.setStateInformation (older.getData(), (int) older.getSize());
             expect (get (b, Lfo2_Drawn) < 0.5f && get (b, Lfo2_Once) < 0.5f, "switched off again");
-            expect (get (b, Lfo1_On) > 0.5f && get (b, Lfo2_On) > 0.5f, "the LFOs of older projects are on");
+            expect (get (b, Lfo1_On) > 0.5f && get (b, Lfo2_On) > 0.5f && get (b, OscA_On) > 0.5f && get (b, OscB_On) > 0.5f, "in older projects everything is on");
         }
 
         beginTest ("An LFO dropped on a knob makes a connection");

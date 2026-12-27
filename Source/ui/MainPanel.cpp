@@ -103,22 +103,29 @@ void MainPanel::buildSynth()
     {
         const int b = OscA_Table + o * kOscParamCount;
         synth.titles.push_back ({ { 36, place::row (o) + 10 }, o == 0 ? "Osc A" : "Osc B" });
+        auto& onOff = add<TextButton> (synth, "On");
+        onOff.setBounds (36 + 43, place::row (o) + 10 - 14, 36, 20);
+        onOff.setTooltip (juce::String (o == 0 ? "Switch Osc A" : "Switch Osc B") + " on or off. Its settings stay");
+        onOff.onPress = [this, o] { switchOsc (o); };
         auto& view = add<WavetableView> (synth, state, o);
         view.setBounds (contents (place::wide (o)).withTop (place::wide (o).getY() + 6));
         tables.push_back (&view);
         auto& table = add<Pick> (synth, state, b, colours::text, 14.0f);
         table.setBounds (contents (place::wide (o)).withHeight (20).translated (0, -4));
-        knob (synth, b + 1, "Position", place::position (o), place::kLarge, 100, o == 0 ? DstPosA : DstPosB);
+        auto& position = knob (synth, b + 1, "Position", place::position (o), place::kLarge, 100, o == 0 ? DstPosA : DstPosB);
+        position.setCap (28.2f);
         auto& warp = knob (synth, b + 10, "Warp", place::oscKnob (o, 0, 0), place::kSmall, 62, o == 0 ? DstWarpA : DstWarpB);
         warp.setMode (b + 9);
         warp.setTooltip ("Warp: click the name to choose Sync, Bend, Squeeze, Mirror, Quantize, FM or RM from the other oscillator");
-        knob (synth, b + 5, "Level", place::oscKnob (o, 0, 1), place::kSmall, 60, o == 0 ? DstLevelA : DstLevelB);
-        knob (synth, b + 6, "Pan", place::oscKnob (o, 0, 2), place::kSmall, 60, o == 0 ? DstPanA : DstPanB);
-        knob (synth, b + 7, "Unison", place::oscKnob (o, 0, 3), place::kSmall, 60);
-        knob (synth, b + 2, "Octave", place::oscKnob (o, 1, 0), place::kSmall, 60);
-        knob (synth, b + 3, "Semi", place::oscKnob (o, 1, 1), place::kSmall, 60);
-        knob (synth, b + 4, "Fine", place::oscKnob (o, 1, 2), place::kSmall, 60);
-        add<SwitchKey> (synth, state, b + 8, "String", place::stringKey (o)).setTooltip ("Plucked string: the wavetable becomes the shape of the pluck");
+        auto& level = knob (synth, b + 5, "Level", place::oscKnob (o, 0, 1), place::kSmall, 60, o == 0 ? DstLevelA : DstLevelB);
+        std::vector<Knob*> knobs { &position, &warp, &knob (synth, b + 6, "Pan", place::oscKnob (o, 0, 2), place::kSmall, 60, o == 0 ? DstPanA : DstPanB) };
+        knobs.push_back (&knob (synth, b + 7, "Unison", place::oscKnob (o, 0, 3), place::kSmall, 60));
+        knobs.push_back (&knob (synth, b + 2, "Octave", place::oscKnob (o, 1, 0), place::kSmall, 60));
+        knobs.push_back (&knob (synth, b + 3, "Semi", place::oscKnob (o, 1, 1), place::kSmall, 60));
+        knobs.push_back (&knob (synth, b + 4, "Fine", place::oscKnob (o, 1, 2), place::kSmall, 60));
+        auto& string = add<SwitchKey> (synth, state, b + 8, "String", place::stringKey (o));
+        string.setTooltip ("Plucked string: the wavetable becomes the shape of the pluck");
+        oscParts[o] = { &onOff, &level, &table, &string, std::move (knobs) };
     }
 
     synth.titles.push_back ({ { place::filter.getX(), place::row (0) + 10 }, "Filter" });
@@ -389,12 +396,47 @@ void MainPanel::refresh()
     for (auto* v : lfos[tab]) v->refresh();
     for (auto* v : envelopes) v->refresh();
     if (tab == ModTab) { for (auto* c : connections) c->refresh(); return; }
-    for (auto* v : tables) v->refresh();
+    for (int o = 0; o < 2; ++o)
+    {
+        const auto& parts = oscParts[o];
+        const bool on = isOscOn (o);
+        parts.onOff->setLabel (on ? "On" : "Off");
+        parts.onOff->setOn (on);
+        parts.table->setColour (on ? colours::text : colours::faint);
+        parts.string->setAlpha (on ? 1.0f : 0.5f);
+        for (auto* k : parts.knobs) k->setOff (! on);
+        parts.level->setOff (plainValue (state, OscA_On + o) < 0.5f);   // at 0 % it is the way back
+        tables[(size_t) o]->refresh (on);
+    }
     response->refresh();
     const auto isString = [this] (int o) { return juce::roundToInt (plainValue (state, OscA_Type + o * kOscParamCount)) == choices::String; };
     for (auto* k : strings) k->setActive (isString (0) || isString (1));
     vowel->setActive (juce::roundToInt (plainValue (state, FltType)) == choices::Formant);
     arpOn->setColour (plainValue (state, ArpOn) >= 0.5f ? colours::macro : colours::dim);
+}
+
+bool MainPanel::isOscHeard (int o) const
+{
+    const auto param = [this] (int osc, int i) { return plainValue (state, OscA_Table + osc * kOscParamCount + i); };
+    if (param (o, 5) > 1.0e-4f) return true;
+    for (int m = 0; m < kNumModSlots; ++m)
+    {
+        const int b = Mod1_Src + m * kModSlotParamCount;
+        if (juce::roundToInt (plainValue (state, b)) != choices::SrcNone && juce::roundToInt (plainValue (state, b + 1)) == (o == 0 ? choices::DstLevelA : choices::DstLevelB)
+            && std::abs (plainValue (state, b + 2)) > 1.0e-4f) return true;
+    }
+    const int warp = juce::roundToInt (param (1 - o, 9));
+    return (warp == choices::WarpFM || warp == choices::WarpRM) && param (1 - o, 5) > 1.0e-4f;
+}
+
+// Most presets leave oscillator B at 0 %. That is "Off" as well, and switching it on must be heard.
+void MainPanel::switchOsc (int o)
+{
+    const int level = OscA_Level + o * kOscParamCount;
+    const bool on = ! isOscOn (o);
+    if (on && ! isOscHeard (o)) setOnce (state, level, spec (OscA_Level).defaultValue);
+    if (on != (plainValue (state, OscA_On + o) >= 0.5f)) setOnce (state, OscA_On + o, on ? 1.0f : 0.0f);
+    refresh();
 }
 
 void MainPanel::paint (juce::Graphics& g) { skin->drawPlate (g, tab == SynthTab ? Skin::Synth : tab == ModTab ? Skin::Mod : Skin::Fx); }

@@ -19,17 +19,15 @@ public:
         : state (s),
           tableParam (state.getRawParameterValue (spec (OscA_Table + oscIndex * kOscParamCount).id)),
           posParam (state.getRawParameterValue (spec (OscA_Pos + oscIndex * kOscParamCount).id)),
-          levelParam (state.getRawParameterValue (spec (OscA_Level + oscIndex * kOscParamCount).id)),
           typeParam (state.getRawParameterValue (spec (OscA_Type + oscIndex * kOscParamCount).id))
     {
         setInterceptsMouseClicks (false, false);
     }
 
-    void refresh()
+    void refresh (bool on)   // on: the oscillator can be heard
     {
         const int t = juce::roundToInt (tableParam->load());
         const float p = posParam->load();
-        const bool on = levelParam->load() > 0.0001f;
         const bool str = juce::roundToInt (typeParam->load()) == choices::String;
         if (t != lastTable || std::abs (p - lastPos) > 1.0e-4f || on != lastOn || str != lastString)
         {
@@ -77,7 +75,6 @@ private:
     juce::AudioProcessorValueTreeState& state;
     std::atomic<float>* tableParam;
     std::atomic<float>* posParam;
-    std::atomic<float>* levelParam;
     std::atomic<float>* typeParam;
     bool lastString = false;
     int lastTable = -1;

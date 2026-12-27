@@ -385,9 +385,11 @@ void Voice::render (const VoiceContext& ctx, float* outL, float* outR, int n) no
         if (o == 0)
             pitchA = pitch;
         const float pos = clampf (s[b + 1] + dst[o == 0 ? choices::DstPosA : choices::DstPosB], 0.0f, 1.0f);
-        const float level = clampf (s[b + 5] + dst[o == 0 ? choices::DstLevelA : choices::DstLevelB], 0.0f, 1.0f);
+        const float level = clampf (s[b + 5] + dst[o == 0 ? choices::DstLevelA : choices::DstLevelB], 0.0f, 1.0f) * ctx.oscOn[o];
         const float pan = clampf (s[b + 6] + dst[o == 0 ? choices::DstPanA : choices::DstPanB], -1.0f, 1.0f);
-        const float warp = clampf (s[b + 10] + dst[o == 0 ? choices::DstWarpA : choices::DstWarpB], 0.0f, 1.0f);
+        const int warpMode = raw.i (b + 9);
+        const bool shapedByOther = warpMode == choices::WarpFM || warpMode == choices::WarpRM;   // an oscillator that is off does not shape the other one
+        const float warp = clampf (s[b + 10] + dst[o == 0 ? choices::DstWarpA : choices::DstWarpB], 0.0f, 1.0f) * (shapedByOther ? ctx.oscOn[1 - o] : 1.0f);
         const bool isString = raw.i (b + 8) == choices::String;
 
         OscState& st = osc[o];

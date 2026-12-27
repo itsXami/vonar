@@ -77,6 +77,7 @@ public:
     float ringRadius() const { return (float) diameter * 0.565f + (diameter < 60 ? 2.0f : 1.0f); }   // just outside the knob
     void setMode (int choiceParam) { mode = choiceParam; refresh(); }   // the name is that of a choice, which opens its list (Warp)
     void setMacroMark (bool);                 // a dot: a macro moves this knob
+    void setOff (bool);                       // it belongs to something that is switched off: grey, and nothing to turn
     void setCap (float radius) { cap = radius; }   // of its coloured top, which turns grey while the knob is not active
     void refresh() override;
     void paint (juce::Graphics&) override;
@@ -95,7 +96,7 @@ private:
     juce::Rectangle<int> nameArea() const;
     int diameter, width, mode = -1, modeValue = -1;
     float cap = 0.0f;
-    bool mark = false;
+    bool mark = false, off = false;
     juce::Point<int> centre;
     juce::String target;
     std::unique_ptr<juce::TextEditor> nameEditor;

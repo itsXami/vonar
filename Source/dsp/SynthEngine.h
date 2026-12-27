@@ -75,6 +75,7 @@ private:
     Lfo globalLfo[2];
     LfoTableBox lfoTables[2];
     float lfoOn[2] { 1.0f, 1.0f };  // fades an LFO out and in when it is switched
+    float oscOn[2] { 1.0f, 1.0f };  // the same for the oscillators
     float onceHeld[2] {};           // where an LFO that plays once ended, for the effects
     std::atomic<bool> shownSounding { false };
     std::atomic<float> shownPhase[2] {}, shownValue[2] {};

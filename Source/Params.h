@@ -72,6 +72,7 @@ enum P : int
     // that hosts have saved for the old ones. The drawing itself is not a parameter (PresetManager::lfoCurveProp).
     Lfo1_Drawn, Lfo2_Drawn, Lfo1_Once, Lfo2_Once,
     Lfo1_On, Lfo2_On,               // on by default, so older presets and projects sound the same
+    OscA_On, OscB_On,               // the same
 
     NumParams
 };

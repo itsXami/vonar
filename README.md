@@ -92,7 +92,7 @@ display and the page keys; the macros and the output are always at the bottom.
    A click on a **star** adds a sound to the Favourites, at the top of the list. The `<` `>` keys go to the previous /
    next preset of the chosen list. **Save** stores a user preset. The small **100 %** beside the logo changes the size of
    the window (you can also drag the corner).
-2. **Synth:** Osc A and Osc B (wavetable, the current shape drawn as one line, a large Position knob, Warp – click its name to
+2. **Synth:** Osc A and Osc B (each with an **On/Off** switch; wavetable, the current shape drawn as one line, a large Position knob, Warp – click its name to
    choose the mode –, Level, Pan, Unison, Octave, Semi, Fine, and the **String** key for a plucked string), Filter (type,
    curve, a large Cutoff knob, Resonance, Drive, Env amount, Keytrack, Vowel), Envelopes (the Amp / Filter / Mod / Pitch
    keys choose which one the graph and the faders show), and a strip below: LFO 1 and LFO 2 (each with an

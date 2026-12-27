@@ -297,10 +297,18 @@ void Knob::refresh()
         if (const int m = juce::roundToInt (plainValue (state, mode)); m != modeValue)
         {
             modeValue = m;
-            setActive (m != 0);
+            setActive (m != 0 && ! off);
             repaint();
         }
     ParamControl::refresh();
+}
+
+void Knob::setOff (bool o)
+{
+    if (o == off) return;
+    off = o;
+    setActive (! off && (mode < 0 || modeValue != 0));
+    repaint();
 }
 
 void Knob::setMacroMark (bool m) { if (m != mark) { mark = m; repaint(); } }
@@ -315,6 +323,7 @@ void Knob::setTarget (const juce::String& shown, const juce::String& all)
 
 void Knob::mouseDown (const juce::MouseEvent& e)
 {
+    if (off && ! e.mods.isPopupMenu()) return;
     if (mode >= 0 && ! e.mods.isPopupMenu() && (! active || nameArea().contains (e.getPosition()))) { showChoices (*this, nameArea(), state, mode); return; }
     ParamControl::mouseDown (e);
 }
@@ -344,10 +353,10 @@ void Knob::paint (juce::Graphics& g)
     {
         const auto s = modeValue > 0 ? displayChoices (mode)[modeValue] : juce::String (caption);
         const float w = textWidth (s, size) + 12, x = n.getCentreX() - w * 0.5f;
-        const auto col = colours::ink.withAlpha (active || isMouseOver() ? 1.0f : 0.6f);
+        const auto col = colours::ink.withAlpha (off ? 0.4f : active || isMouseOver() ? 1.0f : 0.6f);
         text (g, s, n.withX (x).withWidth (w - 8), col, J::centredLeft, size);
         chevron (g, { x + w - 2, n.getCentreY() + 1 }, col.withMultipliedAlpha (0.7f));
-        text (g, modeValue > 0 ? valueText : juce::String ("Off"), valueArea().toFloat(), hot ? colours::ink : colours::soft, J::centred, 12.5f);
+        text (g, modeValue > 0 ? valueText : juce::String ("Off"), valueArea().toFloat(), hot ? colours::ink : colours::soft.withAlpha (off ? 0.45f : 1.0f), J::centred, 12.5f);
         return;
     }
     text (g, caption, n, colours::ink.withAlpha (active ? 1.0f : 0.4f), J::centred, size, big);

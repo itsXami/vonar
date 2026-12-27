@@ -312,6 +312,8 @@ std::array<ParamSpec, NumParams> buildSpecs()
         set (Lfo1_Once + l, B (id + "_once", name + " Once", false));
         set (Lfo1_On + l, B (id + "_on", name + " On", true));
     }
+    set (OscA_On, B ("oscA_on", "Osc A On", true));
+    set (OscB_On, B ("oscB_on", "Osc B On", true));
 
     for ([[maybe_unused]] auto& p : s)
         jassert (p.id.isNotEmpty());
