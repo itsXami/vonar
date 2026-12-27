@@ -284,13 +284,7 @@ void Voice::renderString (int o, const VoiceContext& ctx, int n, const std::arra
             gl += dgl;
             gr += dgr;
             const float d = clampf (1.0f / std::max (inc, 1.0e-5f) - groupDelay, 2.0f, (float) (len - 3));
-            float rp = (float) w - d;
-            if (rp < 0.0f)
-                rp += (float) len;
-            const int i0 = (int) rp;
-            const float fr = rp - (float) i0;
-            const int i1 = i0 + 1 >= len ? 0 : i0 + 1;
-            const float y = buf[i0] + fr * (buf[i1] - buf[i0]);
+            const float y = readRing (buf, len, (float) w - d);
             lp += c * (y - lp);
             const float out = lp * g;
             buf[w] = out;

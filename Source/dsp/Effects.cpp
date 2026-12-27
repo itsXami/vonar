@@ -594,14 +594,9 @@ void StereoDelay::process (float* L, float* R, int n, int mode, double delaySamp
     {
         m += dm;
         curDelay += (target - curDelay) * k;
-        float rp = (float) writePos - curDelay;
-        if (rp < 0.0f)
-            rp += (float) size;
-        const int i0 = (int) rp;
-        const float fr = rp - (float) i0;
-        const int i1 = (i0 + 1) % size;
-        const float dl = bufL[(size_t) i0] + fr * (bufL[(size_t) i1] - bufL[(size_t) i0]);
-        const float dr = bufR[(size_t) i0] + fr * (bufR[(size_t) i1] - bufR[(size_t) i0]);
+        const float rp = (float) writePos - curDelay;
+        const float dl = readRing (bufL.data(), size, rp);
+        const float dr = readRing (bufR.data(), size, rp);
 
         const float fl = fastTanh (hpL.process (lpL.process (dl))) * feedback;
         const float fr2 = fastTanh (hpR.process (lpR.process (dr))) * feedback;

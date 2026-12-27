@@ -73,6 +73,21 @@ struct WavetableTests final : juce::UnitTest
     }
 };
 
+struct RingBufferTests final : juce::UnitTest
+{
+    RingBufferTests() : juce::UnitTest ("Ring buffer", "VOLT") {}
+
+    void runTest() override
+    {
+        beginTest ("Interpolated read wraps around and never leaves the buffer");
+        const float memory[] = { 1.0f, 2.0f, 3.0f, 4.0f, 1.0e9f }; // the last value does not belong to the buffer
+        expectEquals (readRing (memory, 4, 1.5f), 2.5f);
+        expectEquals (readRing (memory, 4, -0.5f), 2.5f);  // between the last sample and the first one
+        expectEquals (readRing (memory, 4, -1.0f), 4.0f);
+        expectEquals (readRing (memory, 4, -1.0e-9f), 1.0f); // -1e-9 + 4 is exactly 4 in float
+    }
+};
+
 struct FilterTests final : juce::UnitTest
 {
     FilterTests() : juce::UnitTest ("Filter", "VOLT") {}
@@ -284,6 +299,7 @@ struct EngineTests final : juce::UnitTest
 };
 
 static WavetableTests wavetableTests;
+static RingBufferTests ringBufferTests;
 static FilterTests filterTests;
 static EnvelopeTests envelopeTests;
 static EngineTests engineTests;

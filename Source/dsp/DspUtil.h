@@ -45,6 +45,20 @@ struct XorShift
     inline float nextBipolar() noexcept { return next01() * 2.0f - 1.0f; }
 };
 
+// Linear interpolated read from a ring buffer, pos in [-len, len). A position just below 0 (-1e-9) rounds to exactly
+// `len` in float when the length is added: that is sample 0, not one past the end of the buffer.
+inline float readRing (const float* buf, int len, float pos) noexcept
+{
+    if (pos < 0.0f)
+        pos += (float) len;
+    const int i0 = (int) pos;
+    if (i0 >= len)
+        return buf[0];
+    const float fr = pos - (float) i0;
+    const int i1 = i0 + 1 >= len ? 0 : i0 + 1;
+    return buf[i0] + fr * (buf[i1] - buf[i0]);
+}
+
 // Constant-power pan, p in [-1, 1], normalised so that the centre position gives 1.0 on both sides.
 inline void panGains (float p, float& l, float& r) noexcept
 {
