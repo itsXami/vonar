@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LfoTable.h"
 #include "DspUtil.h"
 #include "../Params.h"
 
@@ -85,9 +86,14 @@ public:
         phase = np;
     }
 
-    float advance (double incPerSample, int n) noexcept
+    float advance (double incPerSample, int n, bool once = false) noexcept
     {
         phase += incPerSample * n;
+        if (once && phase >= 1.0)   // one cycle, then it stays at the end
+        {
+            phase = 1.0;
+            return value();
+        }
         if (phase >= 1.0)
         {
             phase -= std::floor (phase);
@@ -96,11 +102,12 @@ public:
         return value();
     }
 
-    void setShape (int s) noexcept { shape = s; }
+    void setShape (int s, const LfoTable* drawing = nullptr) noexcept { shape = s; drawn = drawing; }
 
     float value() const noexcept
     {
         const float p = (float) phase;
+        if (drawn != nullptr) return drawn->read (p);
         switch (shape)
         {
             case choices::Sine:     return std::sin (kTwoPiF * p);
@@ -114,12 +121,13 @@ public:
 
     double getPhase() const noexcept { return phase; }
     float getHeld() const noexcept { return sh; }
-    void copyFrom (const Lfo& o) noexcept { phase = o.phase; sh = o.sh; shape = o.shape; }
+    void copyFrom (const Lfo& o) noexcept { phase = o.phase; sh = o.sh; shape = o.shape; drawn = o.drawn; }
 
 private:
     double phase = 0.0;
     float sh = 0.0f;
     int shape = 0;
+    const LfoTable* drawn = nullptr;   // instead of the shape; set again for every chunk
     XorShift rng;
 };
 } // namespace volt

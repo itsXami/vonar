@@ -5,9 +5,9 @@
 
 namespace volt::ui
 {
-// The EFFECTS tab: a list of the ten effects in chain order on the left (switch, name, small curve, drag handle to
-// reorder) and a scrolling column of panels on the right, one per effect, expanded when the effect is on.
-// Every panel has a live graph; EQ, Filter, Reverb and Compressor graphs have points you drag with the mouse.
+// The effects page. The display shows the graph of the chosen effect (EQ, Filter, Reverb and Compressor have points to drag)
+// and below it the whole chain in the order of the sound. Under the display there is a key for every place in the chain and
+// the knobs of the chosen effect.
 
 // Colour of each effect (fx::Id order).
 juce::Colour fxColour (int effect);
@@ -31,6 +31,7 @@ public:
     std::vector<Handle> handles() const;                    // the draggable points of this graph
     juce::Point<float> handlePosition (int index) const;    // in component coordinates (also used by the tests)
     void dragHandleTo (int index, juce::Point<float> pos);  // move a point (as a mouse drag would)
+    std::function<void()> onTouch;                          // before a point is moved
 
 private:
     float get (int param) const;
@@ -54,74 +55,67 @@ private:
 
 class FxRack;
 
-// One row of the list.
-class FxRow final : public juce::Component, public juce::SettableTooltipClient
+// The key below one place of the chain.
+class EffectKey final : public Key
 {
 public:
-    FxRow (FxRack& rack, juce::AudioProcessorValueTreeState& state, int effect);
-    void paint (juce::Graphics&) override;
-    void resized() override;
+    EffectKey (FxRack&, int slot);
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void refresh();
-    const int effect;
-
 private:
     FxRack& rack;
-    juce::AudioProcessorValueTreeState& state;
-    FxGraph mini;
-    bool dragging = false, lastOn = false;
+    int slot, held = -1;
+    bool moved = false;
 };
 
-// One effect panel: header (switch, name, type boxes), graph, knobs.
-class FxPanel final : public juce::Component
+// One effect in the chain of the display.
+class EffectSlot final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    FxPanel (juce::AudioProcessorValueTreeState& state, int effect);
+    EffectSlot (FxRack&, State&, int effect);
+    void setChosen (bool c) { if (c != chosen) { chosen = c; repaint(); } }
+    void resized() override { mini.setBounds (getLocalBounds().withSizeKeepingCentre (72, 46)); mini.setInterceptsMouseClicks (false, false); }
     void paint (juce::Graphics&) override;
-    void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
-    void refresh();
-    bool isOn() const;
-    int preferredHeight() const { return isOn() ? 128 : 36; }
-
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     const int effect;
-    std::vector<std::pair<int, Knob*>> macroTargets;   // mod destination -> knob (for the macro marks)
-    FxGraph graph;
-
 private:
-    Knob& addKnob (int param, const juce::String& caption, int size = Knob::Medium);
-    juce::AudioProcessorValueTreeState& state;
-    std::vector<std::unique_ptr<juce::Component>> controls;   // header boxes and toggles
-    std::vector<std::unique_ptr<Knob>> knobs;
-    bool lastOn = false;
+    FxRack& rack;
+public:
+    FxGraph mini;
+private:
+    bool chosen = false;
 };
 
 class FxRack final : public juce::Component
 {
 public:
-    explicit FxRack (juce::AudioProcessorValueTreeState& state);
-    void resized() override;
+    explicit FxRack (State&);
     void paint (juce::Graphics&) override;
     void refresh();   // 30 Hz from the editor
 
-    // List interaction (rows call these).
+    void select (int effect);
+    int getSelected() const noexcept { return selected; }
     void toggle (int effect);
-    void showPanel (int effect);
-    void dragRow (int effect, int yInList);   // reorder while dragging a row's handle
+    void dragTo (int effect, int x);   // moves an effect to the place in the chain at this x
     fx::Order order() const;
+    FxGraph& graph() noexcept { return *graphs[(size_t) selected]; }
 
-    std::vector<FxPanel*> panels() const;
+    std::vector<std::pair<int, Knob*>> macroTargets;   // modulation target -> knob, for the macro marks
 
 private:
+    struct Controls { std::vector<std::unique_ptr<Knob>> knobs; std::vector<std::unique_ptr<Pick>> picks; };
     void layout();
-    juce::AudioProcessorValueTreeState& state;
-    std::vector<std::unique_ptr<FxRow>> rows;
-    std::vector<std::unique_ptr<FxPanel>> panelList;
-    juce::Viewport viewport;
-    juce::Component content;
+    void layoutPicks();
+    State& state;
+    juce::SharedResourcePointer<Skin> skin;
+    int selected = 0;
+    std::vector<std::unique_ptr<FxGraph>> graphs;
+    std::vector<std::unique_ptr<EffectSlot>> slots;    // by effect
+    std::vector<std::unique_ptr<EffectKey>> keys;      // by place in the chain
+    std::array<Controls, fx::NumEffects> controls;
+    TextButton onOff { "Off" };
     fx::Order shownOrder {};
-    std::array<bool, fx::NumEffects> shownOn {};
 };
 } // namespace volt::ui

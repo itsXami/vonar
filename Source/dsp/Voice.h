@@ -29,6 +29,7 @@ struct VoiceContext
     const float* smooth = nullptr;        // smoothed float values indexed by P
     float cutoffPitch = 0.0f;             // smoothed base cutoff as MIDI pitch
     const Wavetable* table[2] {};
+    float oscOn[2] { 1.0f, 1.0f };        // 0: the oscillator is off; in between while it fades
     float modWheel = 0.0f, aftertouch = 0.0f;
     float bendSemis = 0.0f;               // pitch wheel x bend range, smoothed per chunk
     float macros[kNumMacros] {};
@@ -37,6 +38,8 @@ struct VoiceContext
     float lfoGlobal[2] {};                // free-running LFO values (already scaled by depth)
     float lfoDepth[2] {};
     int lfoShape[2] {};
+    const LfoTable* lfoTable[2] {};       // the drawn shape, if it is switched on
+    bool lfoOnce[2] {};                   // one cycle per note
     std::array<ModSlot, kNumModSlots> slots {};
     int numSlots = 0;
     float glideAlpha = 1.0f;              // per-chunk glide smoothing coefficient
@@ -82,6 +85,7 @@ public:
 
     // Last per-voice modulation source values (used for global FX targets).
     float lastFenv = 0.0f, lastMenv = 0.0f, lastLfo[2] {}, randomValue = 0.0f;
+    float getLfoPhase (int l) const noexcept { return (float) lfo[l].getPhase(); }
 
 private:
     struct OscState

@@ -42,9 +42,9 @@ SOFTWARE.
 
 
 -------------------------------------------------------------------------------
-3. Oxanium font (user interface)
+3. Barlow font (user interface)
 -------------------------------------------------------------------------------
-Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

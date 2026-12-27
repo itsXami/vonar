@@ -225,13 +225,7 @@ inline void VoiceFilter::process (int type, float* L, float* R, int n, float cut
                     cd += dcd;
                     cfb += dcfb;
                     if (cbuf == nullptr) { out = in; break; }
-                    float rp = (float) cw - cd;
-                    if (rp < 0.0f)
-                        rp += (float) combLen;
-                    const int i0 = (int) rp;
-                    const float fr = rp - (float) i0;
-                    const int i1 = i0 + 1 >= combLen ? 0 : i0 + 1;
-                    const float delayed = cbuf[i0] + fr * (cbuf[i1] - cbuf[i0]);
+                    const float delayed = readRing (cbuf, combLen, (float) cw - cd);
                     const float y = in + cfb * delayed;
                     cbuf[cw] = fastTanh (y * 0.5f) * 2.0f; // soft-limited feedback keeps max resonance stable
                     if (++cw >= combLen)

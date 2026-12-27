@@ -284,13 +284,7 @@ void Voice::renderString (int o, const VoiceContext& ctx, int n, const std::arra
             gl += dgl;
             gr += dgr;
             const float d = clampf (1.0f / std::max (inc, 1.0e-5f) - groupDelay, 2.0f, (float) (len - 3));
-            float rp = (float) w - d;
-            if (rp < 0.0f)
-                rp += (float) len;
-            const int i0 = (int) rp;
-            const float fr = rp - (float) i0;
-            const int i1 = i0 + 1 >= len ? 0 : i0 + 1;
-            const float y = buf[i0] + fr * (buf[i1] - buf[i0]);
+            const float y = readRing (buf, len, (float) w - d);
             lp += c * (y - lp);
             const float out = lp * g;
             buf[w] = out;
@@ -324,8 +318,8 @@ void Voice::render (const VoiceContext& ctx, float* outL, float* outR, int n) no
     {
         if (ctx.lfoRetrig[l])
         {
-            lfo[l].setShape (ctx.lfoShape[l]);
-            lv[l] = lfo[l].advance (ctx.lfoInc[l], n) * ctx.lfoDepth[l];
+            lfo[l].setShape (ctx.lfoShape[l], ctx.lfoTable[l]);
+            lv[l] = lfo[l].advance (ctx.lfoInc[l], n, ctx.lfoOnce[l]) * ctx.lfoDepth[l];
         }
         else
         {
@@ -385,9 +379,11 @@ void Voice::render (const VoiceContext& ctx, float* outL, float* outR, int n) no
         if (o == 0)
             pitchA = pitch;
         const float pos = clampf (s[b + 1] + dst[o == 0 ? choices::DstPosA : choices::DstPosB], 0.0f, 1.0f);
-        const float level = clampf (s[b + 5] + dst[o == 0 ? choices::DstLevelA : choices::DstLevelB], 0.0f, 1.0f);
+        const float level = clampf (s[b + 5] + dst[o == 0 ? choices::DstLevelA : choices::DstLevelB], 0.0f, 1.0f) * ctx.oscOn[o];
         const float pan = clampf (s[b + 6] + dst[o == 0 ? choices::DstPanA : choices::DstPanB], -1.0f, 1.0f);
-        const float warp = clampf (s[b + 10] + dst[o == 0 ? choices::DstWarpA : choices::DstWarpB], 0.0f, 1.0f);
+        const int warpMode = raw.i (b + 9);
+        const bool shapedByOther = warpMode == choices::WarpFM || warpMode == choices::WarpRM;   // an oscillator that is off does not shape the other one
+        const float warp = clampf (s[b + 10] + dst[o == 0 ? choices::DstWarpA : choices::DstWarpB], 0.0f, 1.0f) * (shapedByOther ? ctx.oscOn[1 - o] : 1.0f);
         const bool isString = raw.i (b + 8) == choices::String;
 
         OscState& st = osc[o];

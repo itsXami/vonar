@@ -1,5 +1,5 @@
 ; Vonar Windows installer (Inno Setup 6). Built by CI (.github/workflows/ci.yml, Windows job):
-;   iscc /DAppVersion=1.0.0 /DSourceDir=<folder with Vonar.vst3> installer\Vonar.iss
+;   iscc /DAppVersion=1.1.0 /DSourceDir=<folder with Vonar.vst3> installer\Vonar.iss
 ; Output: installer\Output\Vonar-<version>-Setup.exe
 ; The plugin was called VOLT until 2026-11-13: the same AppId upgrades an old install, and the old VOLT.vst3 is
 ; removed so the host does not list the plugin twice (projects still open: the plugin's internal ID is unchanged).

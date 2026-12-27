@@ -2,6 +2,7 @@
 //
 //   VOLT_Render [--out DIR] [--dir PRESET_DIR] [--preset TEXT] [--no-previews] [--block N]
 //   VOLT_Render --snapshot FILE.png [SCALE]
+//   VOLT_Render --live SECONDS             (a real window with running audio that prints what clicks have changed)
 //   VOLT_Render --out DIR --samples        (also writes DIR/samples/*.flac: C2, C3, C4, C5 held notes per preset)
 //   VOLT_Render --out DIR --bench          (CPU ranking instead of the render checks: DIR/bench.json, bench.md)
 //
@@ -544,10 +545,11 @@ void renderNoteSamples (VoltAudioProcessor& proc, const volt::PresetInfo& info, 
 int snapshot (const juce::File& out, float scale, int tab)
 {
     VoltAudioProcessor proc;
-    proc.setUiScale (scale);
     proc.prepareToPlay (48000.0, 512);
     // Optional state for documentation shots: VOLT_SNAP_PRESET=name, VOLT_SNAP_SET="param_id=value;...",
-    // VOLT_SNAP_ORDER="reverb,delay,..." (effect order), VOLT_SNAP_SHOW=effect id (scrolls the effects tab to it).
+    // VOLT_SNAP_ORDER="reverb,delay,..." (effect order), VOLT_SNAP_SHOW=effect id (chooses it on the effects page),
+    // VOLT_SNAP_CURVE=drawn shape of LFO 1, VOLT_SNAP_DRAG=x,y (LFO 1 being dragged), VOLT_SNAP_NOTE=note that sounds,
+    // VOLT_SNAP_OPEN=browser|save|about|lfo, VOLT_SNAP_ENV=0..3 (envelope shown on the synth page).
     const auto env = [] (const char* k) { const char* v = std::getenv (k); return juce::String (v != nullptr ? v : ""); };
     if (env ("VOLT_SNAP_PRESET").isNotEmpty())
         proc.getPresetManager().loadPresetByName (env ("VOLT_SNAP_PRESET"));
@@ -556,15 +558,36 @@ int snapshot (const juce::File& out, float scale, int tab)
             p->setValueNotifyingHost (p->convertTo0to1 (kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
     if (env ("VOLT_SNAP_ORDER").isNotEmpty())
         volt::PresetManager::setFxOrder (proc.apvts, volt::fx::orderFromString (env ("VOLT_SNAP_ORDER")));
+    if (volt::LfoCurve c; volt::LfoCurve::fromString (env ("VOLT_SNAP_CURVE"), c))
+        volt::PresetManager::setLfoCurve (proc.apvts, 0, c);
+    if (env ("VOLT_SNAP_NOTE").isNotEmpty())
+    {
+        juce::AudioBuffer<float> audio (2, 512);
+        for (int i = 0; i < 20; ++i)
+        {
+            juce::MidiBuffer midi;
+            if (i == 0) midi.addEvent (juce::MidiMessage::noteOn (1, env ("VOLT_SNAP_NOTE").getIntValue(), 0.8f), 0);
+            proc.processBlock (audio, midi);
+        }
+    }
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    ed->setSize (juce::roundToInt (volt::ui::MainPanel::kWidth * scale), juce::roundToInt (volt::ui::MainPanel::kHeight * scale));
     if (auto* ve = dynamic_cast<VoltAudioProcessorEditor*> (ed.get()))
     {
         ve->getPanel().setTab (tab);
+        ve->getPanel().setEnvelope (env ("VOLT_SNAP_ENV").getIntValue());
+        if (const auto o = env ("VOLT_SNAP_OPEN"); o == "browser") ve->getPanel().showBrowser (true);
+        else if (o == "save") ve->getPanel().showSave();
+        else if (o == "about") ve->getPanel().showAbout();
+        else if (o == "lfo") ve->getPanel().showLfo (0);
+        if (const auto at = juce::StringArray::fromTokens (env ("VOLT_SNAP_DRAG"), ",", ""); at.size() == 2)
+            ve->getPanel().dragLfo (0, { at[0].getFloatValue(), at[1].getFloatValue() });
         ve->getPanel().refresh();
         if (auto* rack = ve->getPanel().getFxRack(); rack != nullptr && env ("VOLT_SNAP_SHOW").isNotEmpty())
-            rack->showPanel (volt::fx::ids().indexOf (env ("VOLT_SNAP_SHOW")));
+            rack->select (volt::fx::ids().indexOf (env ("VOLT_SNAP_SHOW")));
     }
     ed->setSize (juce::roundToInt (volt::ui::MainPanel::kWidth * scale), juce::roundToInt (volt::ui::MainPanel::kHeight * scale));
+    if (auto* ve = dynamic_cast<VoltAudioProcessorEditor*> (ed.get())) ve->getPanel().refresh();
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     out.deleteFile();
     juce::FileOutputStream os (out);
@@ -627,6 +650,66 @@ Bench benchPreset (VoltAudioProcessor& proc, const volt::PresetInfo& info, int b
     return b;
 }
 
+// A real window for tests with a real mouse. Prints where it is, and afterwards every change made in it.
+int live (int seconds)
+{
+    struct Live final : juce::Thread, juce::Timer
+    {
+        Live() : Thread ("audio")
+        {
+            proc.prepareToPlay (48000.0, 512);
+            editor.reset (dynamic_cast<VoltAudioProcessorEditor*> (proc.createEditor()));
+            for (auto* p : proc.getParameters()) last.push_back (p->getValue());
+            startThread();
+            startTimer (5);
+        }
+        ~Live() override { stopTimer(); stopThread (2000); editor.reset(); }
+        void run() override
+        {
+            juce::AudioBuffer<float> audio (2, 512);
+            for (int n = 0; ! threadShouldExit(); ++n)
+            {
+                juce::MidiBuffer midi;
+                if (n % 100 == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 48, 0.8f), 0);
+                if (n % 100 == 70) midi.addEvent (juce::MidiMessage::noteOff (1, 48), 0);
+                proc.processBlock (audio, midi);
+                wait (10);
+            }
+        }
+        void timerCallback() override
+        {
+            int changed = 0;
+            juce::String text;
+            for (size_t i = 0; i < last.size(); ++i)
+                if (auto* p = proc.getParameters()[(int) i]; ! juce::exactlyEqual (p->getValue(), last[i]))
+                {
+                    last[i] = p->getValue();
+                    if (++changed == 1) text = p->getName (40) + " = " + p->getCurrentValueAsText();
+                }
+            auto& panel = editor->getPanel();
+            const auto state = "preset " + proc.getPresetManager().getCurrentPresetName() + ", page " + juce::String (panel.getTab())
+                             + ", effect " + juce::String (panel.getFxRack()->getSelected()) + ", order " + volt::fx::orderToString (panel.getFxRack()->order())
+                             + ", drawing " + juce::String (panel.getLfoEditor() != nullptr ? panel.getLfoEditor()->getLfo() + 1 : 0)
+                             + " " + volt::PresetManager::getLfoCurve (proc.apvts, 0).toString()
+                             + ", list " + juce::String (panel.getBrowser() != nullptr ? panel.getBrowser()->numShown() : -1)
+                             + ", size " + juce::String (juce::roundToInt (panel.shownScale * 100.0));
+            if (changed > 0) std::cout << text << (changed > 1 ? "  (+" + juce::String (changed - 1) + ")" : juce::String()) << std::endl;
+            if (state != shown) std::cout << (shown = state) << std::endl;
+        }
+        VoltAudioProcessor proc;
+        std::unique_ptr<VoltAudioProcessorEditor> editor;
+        std::vector<float> last;
+        juce::String shown;
+    } window;
+    window.editor->addToDesktop (juce::ComponentPeer::windowHasTitleBar);
+    window.editor->setVisible (true);
+    auto& panel = window.editor->getPanel();
+    juce::Timer::callAfterDelay (1500, [&panel] { std::cout << "at " << panel.getScreenX() << " " << panel.getScreenY() << " " << panel.shownScale << std::endl; });
+    juce::Timer::callAfterDelay (1000 * seconds, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -634,6 +717,8 @@ int main (int argc, char** argv)
     for (int i = 1; i < argc; ++i)
         args.add (argv[i]);
 
+    if (args[0] == "--live")
+        return live (juce::jmax (5, args[1].getIntValue()));
     if (args[0] == "--snapshot")
         return snapshot (juce::File::getCurrentWorkingDirectory().getChildFile (args[1]), args.size() > 2 ? args[2].getFloatValue() : 1.0f,
                          args.size() > 3 ? args[3].getIntValue() : 0);

@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Params.h"
+#include "LfoCurve.h"
+#include "Favourites.h"
 
 namespace volt
 {
@@ -10,6 +12,7 @@ struct PresetInfo
     juce::String name, category, description;
     juce::String mood;         // one of PresetManager::moods(), empty for old user presets
     juce::String fxOrder;      // effect chain order ("distortion,chorus,..."); empty = default order
+    juce::StringArray lfoCurves;   // drawn shapes of both LFOs (LfoCurve::toString); empty = none drawn
     int version = 1;           // 2 = effects rack (on switches); 1 = older, migrated on load
     juce::StringArray tags;
     juce::StringArray macroLabels;
@@ -36,6 +39,9 @@ public:
     static void migrateLegacyFx (juce::AudioProcessorValueTreeState& state);
     static fx::Order getFxOrder (const juce::AudioProcessorValueTreeState& state);
     static void setFxOrder (juce::AudioProcessorValueTreeState& state, const fx::Order& order);
+    static juce::String lfoCurveProp (int lfo) { return "lfo" + juce::String (lfo + 1) + "Curve"; }
+    static LfoCurve getLfoCurve (const juce::AudioProcessorValueTreeState& state, int lfo);
+    static void setLfoCurve (juce::AudioProcessorValueTreeState& state, int lfo, const LfoCurve& curve);
     static juce::String macroLabelProp (int i) { return "macroLabel" + juce::String (i + 1); }
 
     explicit PresetManager (juce::AudioProcessorValueTreeState& state);
@@ -48,6 +54,9 @@ public:
     bool loadPreset (int index);
     bool loadPresetByName (const juce::String& name) { return loadPreset (indexOf (name)); }
     void applyPreset (const PresetInfo& p);   // sets every parameter (missing ones -> default)
+
+    bool isFavourite (const PresetInfo& p) const { return favourites->contains (p.name); }
+    Favourites& getFavourites() noexcept { return *favourites; }
 
     juce::String getCurrentPresetName() const;
     int getCurrentIndex() const { return indexOf (getCurrentPresetName()); }
@@ -70,5 +79,6 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     std::vector<PresetInfo> presets;
     int numFactory = 0;
+    juce::SharedResourcePointer<Favourites> favourites;
 };
 } // namespace volt
